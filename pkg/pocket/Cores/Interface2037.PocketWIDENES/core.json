@@ -5,12 +5,12 @@
       "platform_ids": [
         "nes"
       ],
-      "shortname": "NES",
-      "description": "Nintendo Entertainment System and Famicom. Nintendo's first home console",
-      "author": "agg23",
-      "url": "https://github.com/agg23/openFPGA-NES",
-      "version": "1.0.1",
-      "date_release": "2024-09-16"
+      "shortname": "PocketWIDENES",
+      "description": "PocketWIDE NES: Blaster Master in 16:9, based on agg23 NES",
+      "author": "Interface2037",
+      "url": "https://github.com/interface-2037/PocketWIDE-NES",
+      "version": "1.0.0",
+      "date_release": "2026-12-14"
     },
     "framework": {
       "target_product": "Analogue Pocket",
@@ -29,7 +29,7 @@
       {
         "name": "default",
         "id": 0,
-        "filename": "nes.rev"
+        "filename": "nes_wide.rev"
       }
     ]
   }

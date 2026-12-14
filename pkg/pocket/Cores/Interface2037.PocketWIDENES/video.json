@@ -1,0 +1,39 @@
+{
+  "video": {
+    "magic": "APF_VER_1",
+    "scaler_modes": [
+      {
+        "width": 640,
+        "height": 360,
+        "aspect_w": 16,
+        "aspect_h": 9,
+        "rotation": 0,
+        "mirror": 0
+      },
+      {
+        "width": 400,
+        "height": 360,
+        "aspect_w": 10,
+        "aspect_h": 9,
+        "rotation": 0,
+        "mirror": 0
+      },
+      {
+        "width": 256,
+        "height": 240,
+        "aspect_w": 128,
+        "aspect_h": 105,
+        "rotation": 0,
+        "mirror": 0
+      },
+      {
+        "width": 256,
+        "height": 240,
+        "aspect_w": 128,
+        "aspect_h": 105,
+        "rotation": 0,
+        "mirror": 0
+      }
+    ]
+  }
+}

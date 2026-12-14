@@ -1,85 +1,47 @@
-# NES for Analogue Pocket
+# PocketWIDE NES
 
-Ported from the core originally developed by [Ludvig Strigeus](https://github.com/strigeus/fpganes) and heavily developed by [@sorgelig](https://github.com/sorgelig), [@greyrogue](https://github.com/greyrogue), [@Kitrinx](https://github.com/Kitrinx), [@paulb-nl](https://github.com/paulb-nl), and many more. Core icon by [spiritualized1997](https://github.com/spiritualized1997). Latest upstream available at https://github.com/MiSTer-devel/NES_MiSTer
+A wide-view NES core for the Analogue Pocket. It shows Blaster Master with the map of the surrounding area filling the screen: **16:9 when docked** (640x360) and **10:9 on the Pocket screen** (400x360), instead of the NES's 4:3 picture.
 
-Please report any issues encountered to this repo. Most likely any problems are a result of my port, not the original core. Issues will be upstreamed as necessary.
+This first release supports **Blaster Master only**; other games are not supported in this build. More games may come in a later version.
 
-## Installation
+## Credits
 
-### Easy mode
+PocketWIDE NES is by Interface 2037. It is built on the work of:
 
-I highly recommend the updater tools by [@mattpannella](https://github.com/mattpannella) and [@RetroDriven](https://github.com/RetroDriven). If you're running Windows, use [the RetroDriven GUI](https://github.com/RetroDriven/Pocket_Updater), or if you prefer the CLI, use [the mattpannella tool](https://github.com/mattpannella/pocket_core_autoupdate_net). Either of these will allow you to automatically download and install openFPGA cores onto your Analogue Pocket. Go donate to them if you can
+- [agg23](https://github.com/agg23), whose [openFPGA-NES](https://github.com/agg23/openFPGA-NES) port to the Analogue Pocket this core is based on (from commit `be5f130`). agg23's original README is kept in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
+- The [MiSTer NES core](https://github.com/MiSTer-devel/NES_MiSTer), originally developed by [Ludvig Strigeus](https://github.com/strigeus/fpganes) and heavily developed by [@sorgelig](https://github.com/sorgelig), [@greyrogue](https://github.com/greyrogue), [@Kitrinx](https://github.com/Kitrinx), [@paulb-nl](https://github.com/paulb-nl) and many more.
+- Core icon by [spiritualized1997](https://github.com/spiritualized1997).
+- [PicoRV32](https://github.com/YosysHQ/picorv32) by Claire Xenia Wolf (ISC license), the small CPU that runs the map program.
 
-### Manual mode
-To install the core, copy the `Assets`, `Cores`, and `Platform` folders over to the root of your SD card. Please note that Finder on macOS automatically _replaces_ folders, rather than merging them like Windows does, so you have to manually merge the folders.
+Please report problems with the wide view here, not to agg23 or the MiSTer team.
 
-## Usage
+## Bring your own ROM
 
-ROMs should be placed in `/Assets/nes/common`
+No game data is included in this repository or in its releases. You need your own legally obtained Blaster Master ROM (NTSC, the original US release). The core recognises it by a checksum when it loads; the map program reads the game's own map tables from the loaded ROM while it runs.
 
-PAL ROMs should boot, but there will be timing and sound issues as the core currently doesn't properly support PAL (proper support coming soon). I highly recommend you do not play PAL games, and instead use NTSC games (if they exist) at this time.
+## Installing
 
-## Features
+1. Copy the `Cores` and `Platforms` folders from the release zip to the root of the Pocket's SD card (merge, don't replace, on macOS).
+2. Put your ROM in `/Assets/nes/common`.
+3. Docked: set the display size to **Integer**. It fills a 1080p TV exactly; Integer Plus crops the picture and Stretch has no effect.
 
-### Dock Support
+Save states made with the earlier test builds (the `agg23.NESWide` folder) won't load in this core.
 
-Core supports four players/controllers via the Analogue Dock. To enable four player mode, turn on `Use Multitap` setting.
+## What changed from openFPGA-NES
 
-### Mappers
+- `target/pocket/wv_feed.sv`: takes snapshots of the game's camera, player position and scroll, and copies of the nametables, for the wide view.
+- `target/pocket/wv_comp.sv`: draws the wide map view at the beam and scales it to the 16:9 or 10:9 frame.
+- `target/pocket/picorv32.v`: a small RISC-V CPU that runs the map program (`wv_fw.hex` / `wv_fw.mif`).
+- `src/fw/`: the map program's source (area map, camera and room rules).
+- `rtl/upstream/savestates.vhd`, `rtl/nes_top.sv`, `target/pocket/core_top.v`: smaller save states for Blaster Master (4,872 bytes) and the wide view's own state, so sleep, wake and save states keep the view.
+- Video timing, PLL and constraints updated for the larger frame.
 
-This core has pairity with the MiSTer core's mapper support. [See the full breakdown here](https://github.com/MiSTer-devel/NES_MiSTer#supported-mappers). Please note that the VRC7 expansion audio chip is not supported in this core (but is in MiSTer) due to space constraints.
+## Building
 
-### Save States/Sleep + Wake
+1. Map program (only when `src/fw` changes): with `riscv64-unknown-elf-gcc` installed, run `src/fw/build.sh`. It builds `wv_fw.hex` and `wv_fw.mif` and copies them into `target/pocket/`. The program must stay under 2816 words.
+2. Core: compile `projects/nes_pocket.qpf` with Quartus Prime Lite 21.1, for example `docker run --rm -v "$PWD":/build raetro/quartus:21.1 quartus_sh --flow compile projects/nes_pocket.qpf`. Check that every timing corner is positive.
+3. Package: bit-reverse `projects/output_files/nes_pocket.rbf` to `Cores/Interface2037.PocketWIDENES/nes_wide.rev` (the openFPGA reverse step), and put it beside the files in `pkg/pocket/Cores/Interface2037.PocketWIDENES`.
 
-Known as "Memories" on the Pocket, this core supports the creation and loading of save states for most mappers. See the full list in the [Mappers section](#mappers). By extension, the core supports Sleep + Wake functionality on the Pocket. In games with supported mappers, tapping the power button while playing will suspend the game, ready to be resumed when powering the Pocket back on.
+## License
 
-### Saves
-
-Supports saves for most games and mappers. Saving on the NES is rather complicated due to the different scenarios for different mappers, so it's possible some less common mappers do not save correctly on this core. Please report all such issues to this repo.
-
-### Controller Turbo
-
-By configuring the `Turbo Speed` controller option in `Core Settings`, you can use the `X` and `Y` buttons (by default) as `A`/`B` turbo buttons. The period for each of the settings in NTSC are below (PAL will have different timings):
-
-| Setting | Period |
-| ------- | ------ |
-| 0       | Off    |
-| 1       | 3 Hz   |
-| 2       | 5 Hz   |
-| 3       | 7.5 Hz |
-| 4       | 10 Hz  |
-| 5       | 15 Hz  |
-| 6       | 30 Hz  |
-
-### Expansion Audio
-
-Expansion audio should be supported for every mapper except those that use VRC7. If you encounter a game that is not playing the expanded audio outside of VRC7, please report it.
-
-### Palette Options
-
-The core has 5 palette options built in, changable in `Core Settings/Palette`. The palettes are known as:
-
-* Kitrinx 34 by Kitrinx
-* Smooth by FirebrandX (Default)
-* Wavebeam by NakedArthur
-* Sony CXA by FirebrandX
-* PC-10 Better by Kitrinx
-
-You can load external palettes as well. This palette is stored at `Assets/nes/agg23.NES/custom.pal`, and can be selected by the sixth option (`Custom`).
-
-For testing, or to temporarily load a new palette, you can choose the `Load Custom Palette` option (make sure to choose `Core Settings/Palette/Custom`). This palette selection is temporary, and will be reset when quitting and reopening the core.
-
-### Video Options
-
-There are several options provided for tweaking the displayed video:
-
-* `Hide Overscan` - Hides the top and bottom 8 pixels of the video, which would normally be masked by the CRT. Adjusts the aspect ratio to correspond with this modification. This option does nothing in PAL mode
-* `Edge Masking` - Masks the sides of the screen in black, depending on the chosen option. The auto setting automatically masks the left side when certain conditions are met.
-* `Square Pixels` - The internal resolution of the NES is a 8:7 pixel aspect ratio (wide pixels), which roughly corresponds to what users would see on 4:3 display aspect ratio CRTs. Some games are designed to be displayed at 8:7 PAR (the core's default), and others at 1:1 PAR (square pixels). The `Square Pixels` option is provided to switch to a 1:1 pixel aspect ratio.
-* `Extra Sprites` - Allows an extra 8 sprites to be displayed per line (up to 16 from the original 8). Will decrease flickering in some games
-
-### Lightguns
-
-Core supports virtual lightguns by enabling the "Use Zapper" setting. The crosshair can be controlled with the D-Pad or left joystick, using the A button to fire. D-Pad aim sensitivity can be adjusted with the "D-Pad Aim Speed" setting.
-
-**NOTE:** Joystick support for aiming only appears to work when a controller is paired over Bluetooth and not connected to the Analogue Dock directly by USB.
+GPL-3.0, the same as openFPGA-NES and the MiSTer NES core. See [LICENSE](LICENSE). PicoRV32 keeps its own ISC license notice in `target/pocket/picorv32.v`.
