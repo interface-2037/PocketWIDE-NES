@@ -21,6 +21,11 @@ entity savestates is
       savestate_busy          : out    std_logic;
       
       paused                  : in     std_logic;
+      -- Pocket: a cart whose graphics are ROM and whose cart RAM fits in 32 KB (see nes_top) saves a short
+      -- state: no CHR (it never changes) and 32 KB of cart RAM, about 45 KB in place of 1.3 MB
+      ss_lite                 : in     std_logic := '0';
+      -- and with no cart RAM at all (Blaster Master: its board has none; nes_top): about 5 KB
+      ss_noram                : in     std_logic := '0';
             
       BUS_Din                 : out    std_logic_vector(BUS_buswidth-1 downto 0) := (others => '0');
       BUS_Adr                 : buffer std_logic_vector(BUS_busadr-1 downto 0) := (others => '0');
@@ -60,6 +65,8 @@ architecture arch of savestates is
    
    constant SAVETYPESCOUNT : integer := 6;
    signal savetype_counter : integer range 0 to SAVETYPESCOUNT;
+   signal type_size        : integer range 0 to MAXSIZEMEM;   -- this type's size, 0: not in this state
+   signal state_size       : integer range 0 to STATESIZE;    -- header word: tells a short state from a full one
    
    type save_type is record
       OFFSET     : integer range 0 to 16#FFFFFF#;
@@ -113,6 +120,17 @@ begin
 
    savestate_busy <= '0' when state = IDLE else '1';
 
+   -- short state: no mapper-internal RAM (only MMC5, VRC5 and Namco 163 have it, none of them a short-state mapper),
+   -- no CHR, 32 KB of cart RAM or none
+   type_size  <= 0     when savetype_counter >= SAVETYPESCOUNT else
+                 0     when ss_lite = '1' and savetype_counter = 1 else
+                 0     when ss_lite = '1' and savetype_counter = 2 else
+                 0     when ss_lite = '1' and ss_noram = '1' and savetype_counter = 5 else
+                 32768 when ss_lite = '1' and savetype_counter = 5 else
+                 savetypes(savetype_counter).SIZE;
+   state_size <= STATESIZE - (8192 + 1048576 + 262144) / 4 when ss_lite = '1' and ss_noram = '1' else
+                 STATESIZE - (8192 + 1048576 + 262144 - 32768) / 4 when ss_lite = '1' else STATESIZE;
+
    process (clk)
    begin
       if rising_edge(clk) then
@@ -160,13 +178,26 @@ begin
                elsif (settle < SETTLECOUNT) then
                   settle <= settle + 1;
                else
+                  -- Pocket: the save state leaves the core as one stream that the Pocket reads in order,
+                  -- so the header goes out first (MiSTer writes it last, at address 0, in random-access memory).
+                  state          <= SAVESIZEAMOUNT;
+                  bus_out_Adr    <= std_logic_vector(to_unsigned(savestate_address, 26));
+                  bus_out_rnw    <= '0';
+                  bus_out_Din    <= std_logic_vector(to_unsigned(state_size, 32)) & std_logic_vector(header_amount);
+                  bus_out_ena    <= '1';
+                  if (increaseSSHeaderCount = '0') then
+                     bus_out_be  <= x"F0";
+                  end if;
+               end if;
+
+            when SAVESIZEAMOUNT =>
+               if (bus_out_done = '1') then
                   state            <= SAVEINTERNALS_WAIT;
                   bus_out_Adr      <= std_logic_vector(to_unsigned(savestate_address + HEADERCOUNT, 26));
-                  bus_out_rnw      <= '0';
                   BUS_adr          <= (others => '0');
                   count            <= 1;
                   saving_savestate <= '1';
-               end if;            
+               end if;
             
             when SAVEINTERNALS_WAIT =>
                bus_out_Din    <= BUS_Dout;
@@ -187,23 +218,21 @@ begin
                end if;
             
             when SAVEMEMORY_NEXT =>
-               if (savetype_counter < SAVETYPESCOUNT) then
+               if (savetype_counter < SAVETYPESCOUNT and type_size = 0) then
+                  savetype_counter <= savetype_counter + 1;   -- not in this state
+               elsif (savetype_counter < SAVETYPESCOUNT) then
                   state          <= SAVEMEMORY_READ;
                   bytecounter    <= 0;
                   count          <= 8;
-                  maxcount       <= savetypes(savetype_counter).SIZE;
+                  maxcount       <= type_size;
                   Save_RAMAddr   <= std_logic_vector(to_unsigned(savetypes(savetype_counter).OFFSET, Save_RAMAddr'length));
                   Save_RAMRdEn   <= '1';
                   memory_slow    <= (others => '0');
                   Save_RAMType   <= to_unsigned(savetype_counter, 3);
                else
-                  state          <= SAVESIZEAMOUNT;
-                  bus_out_Adr    <= std_logic_vector(to_unsigned(savestate_address, 26));
-                  bus_out_Din    <= std_logic_vector(to_unsigned(STATESIZE, 32)) & std_logic_vector(header_amount);
-                  bus_out_ena    <= '1';
-                  if (increaseSSHeaderCount = '0') then
-                     bus_out_be  <= x"F0";
-                  end if;
+                  state            <= IDLE;
+                  saving_savestate <= '0';
+                  sleep_savestate  <= '0';
                end if;
             
             when SAVEMEMORY_READ =>
@@ -235,14 +264,7 @@ begin
                   end if;
                end if;
             
-            when SAVESIZEAMOUNT =>
-               if (bus_out_done = '1') then
-                  state            <= IDLE;
-                  saving_savestate <= '0';
-                  sleep_savestate  <= '0';
-               end if;
-            
-            
+
             -- #################
             -- LOAD
             -- #################
@@ -261,7 +283,7 @@ begin
                
             when LOAD_HEADERAMOUNTCHECK =>
                if (bus_out_done = '1') then
-                  if (bus_out_Dout(63 downto 32) = std_logic_vector(to_unsigned(STATESIZE, 32))) then
+                  if (bus_out_Dout(63 downto 32) = std_logic_vector(to_unsigned(state_size, 32))) then
                      header_amount        <= unsigned(bus_out_Dout(31 downto 0));
                      state                <= LOADINTERNALS_READ;
                      bus_out_Adr          <= std_logic_vector(to_unsigned(savestate_address + HEADERCOUNT, 26));
@@ -300,10 +322,12 @@ begin
             
             when LOADMEMORY_NEXT =>
                if (memory_slow = 7) then
-                  if (savetype_counter < SAVETYPESCOUNT) then
+                  if (savetype_counter < SAVETYPESCOUNT and type_size = 0) then
+                     savetype_counter <= savetype_counter + 1;   -- not in this state
+                  elsif (savetype_counter < SAVETYPESCOUNT) then
                      state          <= LOADMEMORY_READ;
                      count          <= 8;
-                     maxcount       <= savetypes(savetype_counter).SIZE;
+                     maxcount       <= type_size;
                      RAMAddrNext    <= std_logic_vector(to_unsigned(savetypes(savetype_counter).OFFSET, Save_RAMAddr'length));
                      bytecounter    <= 0;
                      bus_out_ena    <= '1';

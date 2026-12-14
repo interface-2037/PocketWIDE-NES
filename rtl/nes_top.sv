@@ -1,4 +1,10 @@
 module nes_top (
+    output wire [127:0] wv_tap,   // wide view: read-only CPU/PPU taps and the ROM loader's writes
+    output wire [34:0] wv_load,   // wide view: {downloading, loader write, address, data}
+    output wire [63:0] wv_ss,     // wide view: what a save-state load writes back
+    output wire ss_lite,          // this cart saves a short state (nes.v)
+    output wire ss_noram,         // ... without cart RAM: Blaster Master, whose board has none
+    output wire wv_ssbusy,        // wide view: a save or load is running (the screen stays black)
     input clk_74a,
     input clk_ppu_21_47,
     input clk_85_9,
@@ -215,6 +221,10 @@ module nes_top (
       // Video
       .ex_sprites    (allow_extra_sprites),
       .color         (color),
+      .wv_tap        (wv_tap),
+      .wv_ss         (wv_ss),
+      .ss_lite       (ss_lite),
+      .ss_noram      (ss_noram),
       .emphasis      (emphasis),
       .cycle         (cycle),
       .scanline      (scanline),
@@ -515,6 +525,36 @@ module nes_top (
   );
 
   always @(posedge clk_ppu_21_47) if (loader_done) mapper_flags <= loader_flags;
+  assign wv_load = {downloading, loader_write, loader_addr, loader_write_data};
+  assign wv_ssbusy = ss_busy;
+
+  // Blaster Master (USA) by its 128 KB of PRG: rotate-left-5-xor over the bytes in order (0x0900E316). Its board
+  // (MMC1, no PRG RAM) has no cart RAM and the game never writes $6000-$7FFF, so its save states leave cart RAM out.
+  // The loader writes the 16 header bytes at 0-15 first, then PRG from 0: a write to 0 starts over.
+  reg [31:0] bm_h = 32'd0;
+  reg [17:0] bm_n = 18'd0;
+  reg [24:0] bm_last = 25'd0;
+  reg bm_more = 1'b0;      // PRG past 128 KB
+  reg is_bm = 1'b0;
+  always @(posedge clk_ppu_21_47) begin
+    if (loader_write && loader_addr < 25'h20000) begin
+      bm_last <= loader_addr;
+      if (loader_addr == 25'd0) begin
+        bm_h <= {24'd0, loader_write_data};
+        bm_n <= 18'd1;
+        bm_more <= 1'b0;
+      end else if (loader_addr == bm_last + 1'd1) begin
+        bm_h <= {bm_h[26:0], bm_h[31:27]} ^ {24'd0, loader_write_data};
+        bm_n <= bm_n + 1'd1;
+      end
+    end
+    if (loader_write && loader_addr >= 25'h20000 && loader_addr < 25'h200000) bm_more <= 1'b1;
+    if (downloading) is_bm <= 1'b0;
+    else if (loader_done)
+      is_bm <= bm_h == 32'h0900E316 && bm_n == 18'h20000 && !bm_more &&
+               loader_flags[7:0] == 8'd1 && !loader_flags[15] && !loader_flags[25];
+  end
+  assign ss_noram = is_bm && ss_lite;
 
   // reset after download
   reg [7:0] download_reset_cnt;

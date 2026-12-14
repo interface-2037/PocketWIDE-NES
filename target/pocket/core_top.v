@@ -389,7 +389,17 @@ module core_top (
   // TODO: Use mapper_has_savestate (and sync it)
   wire savestate_supported = 1;
   wire [31:0] savestate_addr = 32'h40000000;
-  wire [31:0] savestate_size = 32'h144008;
+  // A cart that saves a short state (nes.v ss_lite: no CHR, 32 KB cart RAM) reports its smaller size, so the
+  // Pocket copies about 48 KB in place of 1.3 MB. The stream plus the same 0xD00 slack the stock size has.
+  // ss_lite is fixed once a ROM has loaded; brought into clk_74a for the bridge.
+  wire ss_lite;
+  reg [1:0] ss_lite_74 = 2'b00;
+  always @(posedge clk_74a) ss_lite_74 <= {ss_lite_74[0], ss_lite};
+  // Blaster Master leaves cart RAM out as well (nes_top ss_noram): 4,872 bytes, reported 0x2008.
+  wire ss_noram;
+  reg [1:0] ss_noram_74 = 2'b00;
+  always @(posedge clk_74a) ss_noram_74 <= {ss_noram_74[0], ss_noram};
+  wire [31:0] savestate_size = !ss_lite_74[1] ? 32'h144008 : ss_noram_74[1] ? 32'h002008 : 32'h00A008;
   // Add buffer of 0x1000 for extra data that we'll just discard on loading
   wire [31:0] savestate_maxloadsize = savestate_size + 32'h1000;
 
@@ -405,6 +415,7 @@ module core_top (
   wire savestate_load_ok;
   wire savestate_load_err;
 
+  wire wv_docked_74;  // wide view: in the Dock (clk_74a domain)
   core_bridge_cmd icb (
 
       .clk    (clk_74a),
@@ -449,6 +460,8 @@ module core_top (
       .savestate_load_busy(savestate_load_busy),
       .savestate_load_ok  (savestate_load_ok),
       .savestate_load_err (savestate_load_err),
+
+      .osnotify_docked(wv_docked_74),
 
       .datatable_addr(datatable_addr),
       .datatable_wren(datatable_wren),
@@ -743,7 +756,19 @@ module core_top (
 
   wire hide_overscan_with_region = hide_overscan_s && region_s == 2'b0;
 
+  wire [127:0] wv_tap;   // wide view: NES taps and the ROM loader's writes (read only)
+  wire [34:0] wv_load;
+  wire [63:0] wv_ss;
+  wire wv_ssbusy;        // a save or load is running (the screen goes black)
+  wire wv_blank;         // wv_feed: keep the screen black
+
   nes_top nes (
+      .wv_tap(wv_tap),
+      .wv_load(wv_load),
+      .wv_ss(wv_ss),
+      .ss_lite(ss_lite),
+      .ss_noram(ss_noram),
+      .wv_ssbusy(wv_ssbusy),
       .clk_74a(clk_74a),
       .clk_ppu_21_47(clk_ppu_21_47),
       .clk_85_9(clk_85_9),
@@ -879,58 +904,254 @@ module core_top (
   wire video_vs_nes;
   wire [23:0] video_rgb_nes;
 
-  reg video_de_reg;
-  reg video_hs_reg;
-  reg video_vs_reg;
-  reg [23:0] video_rgb_reg;
+  // ---- Video: the wide view at 21.477 MHz (four pixels per NES dot), four scaler slots (video.json) ----
+  //   slot 0: docked map view   640x360, 16:9 (3x on a 1080p screen)
+  //   slot 1: handheld map view 400x360, 10:9 (4x on the Pocket's screen)
+  //   slot 2: docked plain NES   256x240 at the NES's own pixel shape (128:105, as the stock core), not stretched
+  //   slot 3: handheld plain NES 256x240, the same
+  // The plain slots are used only until the map program (wv_feed) first shows the map after the ROM loads
+  // (title and story screens). From then on the map slot stays, so the picture never changes size during
+  // play: while the map is off (area loads, deaths, menus) the NES picture is drawn 1:1, centered over black.
+  // Dock state comes from the Pocket (host command 00B2); the slot changes only between frames.
+  // Output frame: 524 lines of 682 pixels (two output lines per NES line), locked to the NES frame. Line 0
+  // starts at NES line WV_SYNC_LINE, late enough that every NES row a frame reads was already drawn in the
+  // same NES frame, and early enough that the next NES frame has not drawn over it yet, for any place the
+  // map program puts the NES screen in the view (its top between about 40 rows above and 140 below the view top).
+  // The beam counters and wv_comp run on clk_wv_42_95 (twice the pixel clock, same PLL as clk_ppu_21_47).
+  localparam [9:0] WV_H_TOTAL = 10'd682, WV_HDE0 = 10'd30, WV_HS = 10'd2;
+  localparam [9:0] WV_V_TOTAL = 10'd524, WV_VDE0 = 10'd10;
+  localparam [8:0] WV_SYNC_LINE = 9'd160;
+  localparam signed [15:0] WV_HUD_Y = 16'sd120;  // the HUD copy: NES rows 0-239 shown at view rows 120-359
 
-  assign video_rgb_clock = clk_video_5_37;
-  assign video_rgb_clock_90 = clk_video_5_37_90deg;
+  wire [8:0] wv_scanline = wv_tap[108:100];
+  wire [8:0] wv_cycle = wv_tap[99:91];
+
+  // NES pixels into the frame buffer: the color at dot c is the pixel at x = c - 2.
+  // Tag in bits 7:6: 0 background, 1 sprite, 2 HUD sprite (x 16-23, rows 96-215: the tank's HOV/POW meter at
+  // rows 129-208, and on foot the GUN meter from row 97 down to the POW meter),
+  // which wv_comp pins to the view's bottom-left corner instead of drawing it where the NES screen is.
+  wire [8:0] wv_fx = wv_cycle - 9'd2;
+  wire wv_fb_we = wv_tap[0] && wv_fx < 9'd256 && wv_scanline < 9'd240;
+  wire wv_hud_px = wv_tap[7] && wv_fx >= 9'd16 && wv_fx < 9'd24 && wv_scanline >= 9'd96 && wv_scanline < 9'd216;
+
+  // from the map program (wv_feed, below)
+  wire wv_show_map;
+  wire signed [15:0] wv_vx, wv_vy, wv_cx, wv_cy;
+
+  // dock state into this clock domain
+  reg [2:0] wv_dock_s = 3'd0;
+  always @(posedge clk_wv_42_95) wv_dock_s <= {wv_dock_s[1:0], wv_docked_74};
+  wire wv_docked = wv_dock_s[2];
+  // and for the map program (clk_ppu_21_47), which sizes its camera to the view
+  reg [2:0] wv_dock_p = 3'd0;
+  always @(posedge clk_ppu_21_47) wv_dock_p <= {wv_dock_p[1:0], wv_docked_74};
+
+  // beam position, 2x pixel clock domain (ce every other clock)
+  reg wv_ce = 1'b0;
+  reg [9:0] wv_h = 0;
+  reg [9:0] wv_v = 0;
+  reg [8:0] wv_line_prev = 0;
+  reg wv_resync = 1'b0;
+  reg wv_in_valid = 1'b0;
+  reg [10:0] wv_px = 0, wv_py = 0;
+  reg [3:0] wv_hs_d = 0, wv_vs_d = 0;
+  reg wv_hs_now = 1'b0, wv_vs_now = 1'b0;
+  reg [1:0] wv_slot = 2'd3;          // scaler slot for this frame
+  reg wv_map_seen = 1'b0;            // the map has shown since the ROM loaded: stay in the map slot
+  reg wv_black = 1'b0;               // this frame is black: a save or load is running (wv_feed blank)
+  wire wv_frame_start = wv_ce && wv_h == 10'd0 && wv_v == 10'd0;
+  // for wv_feed (clk_ppu_21_47): high for both clocks of the frame's first pixel, one clk_ppu_21_47 edge
+  wire wv_frame_start_ppu = wv_h == 10'd0 && wv_v == 10'd0;
+
+  // this frame's active window
+  reg [9:0] wv_w, wv_hgt;
+  always @* begin
+    case (wv_slot)
+      2'd0:    begin wv_w = 10'd640; wv_hgt = 10'd360; end
+      2'd1:    begin wv_w = 10'd400; wv_hgt = 10'd360; end
+      default: begin wv_w = 10'd256; wv_hgt = 10'd240; end
+    endcase
+  end
+
+  always @(posedge clk_wv_42_95) begin
+    wv_ce <= ~wv_ce;
+    wv_line_prev <= wv_scanline;
+    if (wv_scanline == WV_SYNC_LINE && wv_line_prev != WV_SYNC_LINE) wv_resync <= 1'b1;
+    if (wv_frame_start) begin
+      wv_black <= wv_blank;    // whole frames only
+      if (wv_show_map) wv_map_seen <= 1'b1;
+      wv_slot <= {!(wv_map_seen || wv_show_map), !wv_docked};
+    end
+    if (!pll_core_locked || wv_load[34]) wv_map_seen <= 1'b0;   // a new ROM: back to the plain slot
+    if (wv_ce) begin
+      if (wv_resync) begin
+        wv_resync <= 1'b0;
+        if (wv_v != 10'd0 || wv_h > 10'd2) begin
+          wv_h <= 10'd1;
+          wv_v <= 10'd0;
+        end else wv_h <= wv_h + 10'd1;
+      end else if (wv_h == WV_H_TOTAL - 1'd1) begin
+        wv_h <= 10'd0;
+        wv_v <= wv_v == WV_V_TOTAL - 1'd1 ? 10'd0 : wv_v + 10'd1;
+      end else wv_h <= wv_h + 10'd1;
+      // the pixel for this position goes into the pipeline; sync goes through the same 4 steps
+      wv_in_valid <= wv_h >= WV_HDE0 && wv_h < WV_HDE0 + wv_w && wv_v >= WV_VDE0 && wv_v < WV_VDE0 + wv_hgt;
+      wv_px <= {1'b0, wv_h - WV_HDE0};
+      wv_py <= {1'b0, wv_v - WV_VDE0};
+      wv_hs_now <= wv_h == WV_HS;
+      wv_vs_now <= wv_v == 10'd0 && wv_h == 10'd4;
+      wv_hs_d <= {wv_hs_d[2:0], wv_hs_now};
+      wv_vs_d <= {wv_vs_d[2:0], wv_vs_now};
+    end
+  end
+
+  // what wv_comp draws this frame: the map (the map program sizes its camera to the docked or handheld view,
+  // so the view never runs past the rooms' edges in either), or the NES picture
+  // as it is, centered in a map slot or filling a plain slot
+  wire wv_map_on = wv_show_map && !wv_slot[1];
+  reg signed [15:0] wv_vx_o, wv_vy_o, wv_cx_o, wv_cy_o;
+  always @* begin
+    if (wv_map_on) begin
+      wv_vx_o = wv_vx;
+      wv_vy_o = wv_vy;
+      wv_cx_o = wv_cx;
+      wv_cy_o = wv_cy;
+    end else begin
+      wv_vx_o = 16'sd0;
+      wv_vy_o = 16'sd0;
+      case (wv_slot)
+        2'd0:    begin wv_cx_o = 16'sd192; wv_cy_o = 16'sd60; end
+        2'd1:    begin wv_cx_o = 16'sd72;  wv_cy_o = 16'sd60; end
+        default: begin wv_cx_o = 16'sd0;   wv_cy_o = 16'sd0;  end
+      endcase
+    end
+  end
+
+  // the NES palette (Kitrinx, the core's default) into wv_comp's palette memory after power-up
+  function [23:0] wv_kitrinx(input [5:0] i);
+    case (i)
+        6'd0: wv_kitrinx = 24'h666666;
+        6'd1: wv_kitrinx = 24'h01247B;
+        6'd2: wv_kitrinx = 24'h1B1489;
+        6'd3: wv_kitrinx = 24'h39087C;
+        6'd4: wv_kitrinx = 24'h520257;
+        6'd5: wv_kitrinx = 24'h5C0725;
+        6'd6: wv_kitrinx = 24'h571300;
+        6'd7: wv_kitrinx = 24'h472300;
+        6'd8: wv_kitrinx = 24'h2D3300;
+        6'd9: wv_kitrinx = 24'h0E4000;
+        6'd10: wv_kitrinx = 24'h004500;
+        6'd11: wv_kitrinx = 24'h004124;
+        6'd12: wv_kitrinx = 24'h003456;
+        6'd13: wv_kitrinx = 24'h000000;
+        6'd14: wv_kitrinx = 24'h000000;
+        6'd15: wv_kitrinx = 24'h000000;
+        6'd16: wv_kitrinx = 24'hADADAD;
+        6'd17: wv_kitrinx = 24'h2759C9;
+        6'd18: wv_kitrinx = 24'h4845DB;
+        6'd19: wv_kitrinx = 24'h6F34CA;
+        6'd20: wv_kitrinx = 24'h922B9B;
+        6'd21: wv_kitrinx = 24'hA1305A;
+        6'd22: wv_kitrinx = 24'h9B4018;
+        6'd23: wv_kitrinx = 24'h885400;
+        6'd24: wv_kitrinx = 24'h686700;
+        6'd25: wv_kitrinx = 24'h3E7A00;
+        6'd26: wv_kitrinx = 24'h1B8213;
+        6'd27: wv_kitrinx = 24'h0D7C57;
+        6'd28: wv_kitrinx = 24'h136C99;
+        6'd29: wv_kitrinx = 24'h000000;
+        6'd30: wv_kitrinx = 24'h000000;
+        6'd31: wv_kitrinx = 24'h000000;
+        6'd32: wv_kitrinx = 24'hFFFFFF;
+        6'd33: wv_kitrinx = 24'h78ABFF;
+        6'd34: wv_kitrinx = 24'h9897FF;
+        6'd35: wv_kitrinx = 24'hC086FF;
+        6'd36: wv_kitrinx = 24'hE27DEF;
+        6'd37: wv_kitrinx = 24'hF281AF;
+        6'd38: wv_kitrinx = 24'hED916D;
+        6'd39: wv_kitrinx = 24'hDBA43B;
+        6'd40: wv_kitrinx = 24'hBDB825;
+        6'd41: wv_kitrinx = 24'h92CB33;
+        6'd42: wv_kitrinx = 24'h6DD463;
+        6'd43: wv_kitrinx = 24'h5ECEA8;
+        6'd44: wv_kitrinx = 24'h65BEEA;
+        6'd45: wv_kitrinx = 24'h525252;
+        6'd46: wv_kitrinx = 24'h000000;
+        6'd47: wv_kitrinx = 24'h000000;
+        6'd48: wv_kitrinx = 24'hFFFFFF;
+        6'd49: wv_kitrinx = 24'hCADBFF;
+        6'd50: wv_kitrinx = 24'hD8D2FF;
+        6'd51: wv_kitrinx = 24'hE7CCFF;
+        6'd52: wv_kitrinx = 24'hF4C9F9;
+        6'd53: wv_kitrinx = 24'hFACBDF;
+        6'd54: wv_kitrinx = 24'hF7D2C4;
+        6'd55: wv_kitrinx = 24'hEEDAAF;
+        6'd56: wv_kitrinx = 24'hE1E3A5;
+        6'd57: wv_kitrinx = 24'hD0EBAB;
+        6'd58: wv_kitrinx = 24'hC2EEBF;
+        6'd59: wv_kitrinx = 24'hBDEBDB;
+        6'd60: wv_kitrinx = 24'hC0E4F7;
+        6'd61: wv_kitrinx = 24'hB8B8B8;
+        6'd62: wv_kitrinx = 24'h000000;
+        6'd63: wv_kitrinx = 24'h000000;
+    endcase
+  endfunction
+  reg [6:0] wv_pal_i = 0;
+  always @(posedge clk_ppu_21_47) if (!wv_pal_i[6]) wv_pal_i <= wv_pal_i + 1'd1;
+
+  // the map program and its hardware
+  wire [63:0] wv_region;
+  wire [3:0] wv_chr_bank;
+  wire [95:0] wv_col;
+  wire wv_tm_we, wv_chr_we;
+  wire [15:0] wv_tm_addr, wv_chr_addr;
+  wire [9:0] wv_tm_data;
+  wire [7:0] wv_chr_data;
+  wv_feed feed (
+      .clk(clk_ppu_21_47), .reset(~pll_core_locked), .tap(wv_tap), .load(wv_load), .ss(wv_ss), .ss_busy(wv_ssbusy),
+      .frame_start(wv_frame_start_ppu), .docked(wv_dock_p[2]), .show_map(wv_show_map), .blank(wv_blank),
+      .vx(wv_vx), .vy(wv_vy), .cx(wv_cx), .cy(wv_cy), .region(wv_region), .chr_bank(wv_chr_bank), .col(wv_col),
+      .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
+      .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data)
+  );
+
+  wire wv_valid;
+  wire [23:0] wv_rgb;
+  wv_comp wv (
+      .clk(clk_wv_42_95), .ce(wv_ce), .wclk(clk_ppu_21_47), .fb_clk(clk_ppu_21_47),
+      .vx(wv_vx_o), .vy(wv_vy_o), .cx(wv_cx_o), .cy(wv_cy_o),
+      .hx(16'sd0), .hy(WV_HUD_Y), .hud_on(wv_map_on), .show_all(~wv_map_on), .chr_bank(wv_chr_bank),
+      .region(wv_map_on ? wv_region : 64'd0), .col(wv_col),
+      .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
+      .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data),
+      .fb_we(wv_fb_we), .fb_addr({wv_scanline[7:0], wv_fx[7:0]}), .fb_data({wv_hud_px, wv_tap[7] && !wv_hud_px, wv_tap[6:1]}),
+      .pal_we(!wv_pal_i[6]), .pal_addr(wv_pal_i[5:0]), .pal_data(wv_kitrinx(wv_pal_i[5:0])),
+      .in_valid(wv_in_valid), .px(wv_px), .py(wv_py),
+      .out_valid(wv_valid), .rgb(wv_rgb)
+  );
+
+  // to the scaler, at the pixel clock (21.477 MHz, one clock per NES master clock, same PLL)
+  reg video_de_reg = 1'b0;
+  reg video_hs_reg = 1'b0;
+  reg video_vs_reg = 1'b0;
+  reg [23:0] video_rgb_reg = 24'h0;
+  reg wv_de_prev = 1'b0;
+  always @(posedge clk_video_21_47) begin
+    video_de_reg  <= wv_valid;
+    wv_de_prev    <= wv_valid;
+    // pixels while DE; on the first clock after each line, the scaler slot (video.json) in bits 15:13
+    // (black frames keep the slot, so the scaler never changes size)
+    video_rgb_reg <= wv_valid ? (wv_black ? 24'h0 : wv_rgb) : (wv_de_prev ? {8'd0, 1'b0, wv_slot, 13'd0} : 24'h0);
+    video_hs_reg  <= wv_hs_d[3];
+    video_vs_reg  <= wv_vs_d[3];
+  end
+
+  assign video_rgb_clock = clk_video_21_47;
+  assign video_rgb_clock_90 = clk_video_21_47_90deg;
   assign video_de = video_de_reg;
   assign video_hs = video_hs_reg;
   assign video_vs = video_vs_reg;
   assign video_rgb = video_rgb_reg;
-
-  reg hs_prev;
-  reg [2:0] hs_delay;
-  reg vs_prev;
-  reg de_prev;
-
-  wire de = ~(h_blank || v_blank);
-  wire [23:0] video_slot_rgb = {9'b0, hide_overscan_with_region, square_pixels_s, 10'b0, 3'b0};
-
-  always @(posedge clk_video_5_37) begin
-    video_hs_reg  <= 0;
-    video_de_reg  <= 0;
-    video_rgb_reg <= 24'h0;
-
-    if (de) begin
-      video_de_reg  <= 1;
-
-      video_rgb_reg <= video_rgb_nes;
-    end else if (de_prev && ~de) begin
-      video_rgb_reg <= video_slot_rgb;
-    end
-
-    if (hs_delay > 0) begin
-      hs_delay <= hs_delay - 1;
-    end
-
-    if (hs_delay == 1) begin
-      video_hs_reg <= 1;
-    end
-
-    if (~hs_prev && video_hs_nes) begin
-      // HSync went high. Delay by 3 cycles to prevent overlapping with VSync
-      hs_delay <= 7;
-    end
-
-    // Set VSync to be high for a single cycle on the rising edge of the VSync coming out of the core
-    video_vs_reg <= ~vs_prev && video_vs_nes;
-    hs_prev <= video_hs_nes;
-    vs_prev <= video_vs_nes;
-    de_prev <= de;
-  end
 
   // Sound
 
@@ -970,6 +1191,9 @@ module core_top (
   wire clk_ppu_21_47;
   wire clk_video_5_37;
   wire clk_video_5_37_90deg;
+  wire clk_video_21_47;
+  wire clk_video_21_47_90deg;
+  wire clk_wv_42_95;
 
   // wire [63:0] reconfig_to_pll;
   // wire [63:0] reconfig_from_pll;
@@ -987,6 +1211,9 @@ module core_top (
       .outclk_1(clk_ppu_21_47),
       .outclk_2(clk_video_5_37),
       .outclk_3(clk_video_5_37_90deg),
+      .outclk_4(clk_video_21_47),
+      .outclk_5(clk_video_21_47_90deg),
+      .outclk_6(clk_wv_42_95),
 
       // .reconfig_to_pll  (reconfig_to_pll),
       // .reconfig_from_pll(reconfig_from_pll),

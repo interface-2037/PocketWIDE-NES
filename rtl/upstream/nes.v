@@ -84,6 +84,10 @@ module NES(
 	input  [63:0] mapper_flags,
 	output [15:0] sample,         // sample generated from APU
 	output  [5:0] color,          // pixel generated from PPU
+	output [127:0] wv_tap,        // wide view: read-only taps of the CPU and PPU buses
+	output  [63:0] wv_ss,         // wide view: what a save-state load writes back (CPU RAM, nametables, palette)
+	output        ss_lite,        // this cart saves a short state (see below); core_top reports its size to the Pocket
+	input         ss_noram,       // ... and without cart RAM (nes_top: Blaster Master)
 	output  [1:0] joypad_clock,   // Set to 1 for each joypad to clock it.
 	output  [2:0] joypad_out,     // Set to 1 to strobe joypads. Then set to zero to keep the value.
 	input   [4:0] joypad1_data,   // Port1
@@ -619,6 +623,13 @@ assign scanline = (corepause_active) ? scanline_paused : scanline_ppu;
 
 wire signed [23:0] ppu_pin_a, ppu_pin_b;
 
+wire wv_obj, wv_pal_we;
+wire [1:0] wv_bgchr_we;
+wire [10:0] wv_bgchr_a;
+wire [7:0] wv_bgchr_d;
+wire [3:0] wv_pal_a;
+wire [5:0] wv_pal_d;
+
 PPU ppu(
 	.clk              (clk),
 	.cs               (addr[15:13] == 3'b001 && phi2),
@@ -630,6 +641,13 @@ PPU ppu(
 	.vs_ppu_type      (mapper_flags[48:45]),
 	.debug_dots       (debug_dots),
 	.color            (color),
+	.wv_obj           (wv_obj),
+	.wv_bgchr_we      (wv_bgchr_we),
+	.wv_bgchr_a       (wv_bgchr_a),
+	.wv_bgchr_d       (wv_bgchr_d),
+	.wv_pal_we        (wv_pal_we),
+	.wv_pal_a         (wv_pal_a),
+	.wv_pal_d         (wv_pal_d),
 	.din              (dbus),
 	.dout             (ppu_dout),
 	.ain              (addr[2:0]),
@@ -951,6 +969,8 @@ savestates savestates (
 	.savestate_busy         (savestate_busy),
 
 	.paused                 (corepause_active_delay),
+	.ss_lite                (ss_lite),
+	.ss_noram               (ss_noram),
 
 	.BUS_Din                (SaveStateBus_Din),
 	.BUS_Adr                (SaveStateBus_Adr),
@@ -999,6 +1019,42 @@ statemanager #(0, 33554432) statemanager (
 );
 
 assign sleep_savestate = sleep_rewind | sleep_savestates;
+
+
+// Pocket: the Pocket copies a save state out a word at a time, so the stock 1.3 MB state froze the game for
+// about 18 s. 1 MB of it is CHR and 256 KB cart RAM. Carts whose CHR is ROM (it never changes) on mappers that
+// keep it that way and need no more than 32 KB of cart RAM save a short state without CHR and with 32 KB of cart RAM.
+wire [7:0] ss_mapper = mapper_flags[7:0];
+wire ss_lite_mapper = ss_mapper == 8'd0 || ss_mapper == 8'd1 || ss_mapper == 8'd3 || ss_mapper == 8'd4 ||
+	ss_mapper == 8'd9 || ss_mapper == 8'd10 || ss_mapper == 8'd66;
+assign ss_lite = ss_lite_mapper && !mapper_flags[15] &&                           // CHR is ROM
+	(!mapper_flags[35] || (mapper_flags[29:26] <= 4'd9 && mapper_flags[34:31] <= 4'd9)); // NES 2.0: cart RAM <= 32 KB
+
+// wide view taps (read only)
+assign wv_tap = {14'd0, chr_linaddr[16:12],                // [113:109] background CHR bank (MMC1)
+	scanline_ppu, ppu_cycle,                          // [108:100] [99:91]
+	wv_pal_d, wv_pal_a, wv_pal_we,                    // [90:85] [84:81] [80]
+	wv_bgchr_d, wv_bgchr_a, wv_bgchr_we,              // [79:72] [71:61] [60:59]
+	vram_ce, vram_a10,                                // [58] [57]
+	chr_from_ppu, chr_addr, chr_write,                // [56:49] [48:35] [34]
+	mw_int, dbus, addr, cpu_ce,                       // [33] [32:25] [24:9] [8]
+	wv_obj, color, ppu_ce};                           // [7] [6:1] [0]
+
+// wide view: a save-state load puts RAM, nametables and the palette back without the CPU or PPU buses,
+// so the wide view's own copies hear about it here (read only)
+wire wv_ss_ram = Savestate_RAMWrEn && Savestate_RAMType == 3'd4 && Savestate_RAMAddr[24:11] == 14'h0700; // 0x380000
+wire wv_ss_nt  = Savestate_RAMWrEn && Savestate_RAMType == 3'd3 && Savestate_RAMAddr[24:11] == 14'h0740; // 0x3A0000
+wire wv_ss_pal = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr >= 10'd7 && SaveStateBus_Adr <= 10'd10;
+wire [9:0] wv_ss_palj = SaveStateBus_Adr - 10'd7;
+wire wv_ss_ppu1 = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr == 10'd4;   // PPU: bg pattern table, bg on
+wire wv_ss_map1 = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr == 10'd32;  // MMC1: CHR banks, mode, mirroring
+assign wv_ss = {
+	SaveStateBus_Din[19:10], SaveStateBus_Din[9], SaveStateBus_Din[6:5],              // [63:54] [53] [52:51] MMC1 regs
+	wv_ss_map1, wv_ss_ppu1,                           // [50] [49]
+	SaveStateBus_Din[29:24], SaveStateBus_Din[21:16], SaveStateBus_Din[13:8], SaveStateBus_Din[5:0], // [48:25] entries 12+j, 8+j, 4+j, j
+	wv_ss_palj[1:0], wv_ss_pal,                       // [24:23] [22]
+	loading_savestate, wv_ss_nt, wv_ss_ram,           // [21] [20] [19]
+	Savestate_RAMAddr[10:0], Savestate_RAMWriteData}; // [18:8] [7:0]
 
 endmodule
 

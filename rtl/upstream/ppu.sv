@@ -1323,6 +1323,14 @@ module PPU(
 	inout   [1:0] sys_type,         // System type. 0 = NTSC 1 = PAL 2 = Dendy 3 = Vs.
 	input   [3:0] vs_ppu_type,      // NES 2.0 Vs. RGB PPU type
 	output  [5:0] color,            // output color value, one pixel outputted every clock
+	// wide view taps (read only; nothing here changes the PPU)
+	output        wv_obj,           // the pixel in color came from a sprite
+	output  [1:0] wv_bgchr_we,      // a background pattern byte was fetched: [0] low plane, [1] high plane
+	output [10:0] wv_bgchr_a,       // {tile, row}
+	output  [7:0] wv_bgchr_d,
+	output        wv_pal_we,        // a background palette entry was written
+	output  [3:0] wv_pal_a,
+	output  [5:0] wv_pal_d,
 	input   [7:0] din,              // input data from bus
 	output  [7:0] dout,             // output data to CPU
 	input   [2:0] ain,              // input address from CPU
@@ -1820,6 +1828,8 @@ always @(posedge clk) begin
 end
 
 reg [5:0] color_pipe[4];
+reg wv_obj_pipe;
+assign wv_obj = wv_obj_pipe;
 wire [5:0] color2;
 wire pal_writes_valid = is_pal_address && ~is_rendering;
 // On a real system if master_mode is set the ext pins would also be used for palette address, but
@@ -2038,6 +2048,7 @@ always @(posedge clk) begin
 		write_2007_delayed <= {write_2007_delayed[3:0], (write && (ppu_ain == 7))};
 
 		color_pipe <= '{color1, color_pipe[0], color_pipe[1], color_pipe[2]};
+		wv_obj_pipe <= pixel_is_obj && is_rendering && in_visible_frame;
 
 		latched_dout <= ppu_dbus;
 
@@ -2154,6 +2165,18 @@ ppu_video_dac video_dac(
 	.voltage_a        (composite_a),
 	.voltage_b        (composite_b)
 );
+
+// wide view: the background pattern bytes as the BgPainter latches them
+wire wv_bg_fetch = ce && bgp_en && cycle != 256;
+assign wv_bgchr_we = {wv_bg_fetch && cycle[2:0] == 0, wv_bg_fetch && cycle[2:0] == 6};
+assign wv_bgchr_a  = {bg_name_table, vram[14:12]};
+assign wv_bgchr_d  = vram_din;
+
+// wide view: background palette writes ($3F00-$3F0F, with $3F10/14/18/1C mirroring $3F00/04/08/0C)
+wire [4:0] wv_pal_full = (vram[1:0] == 0) ? {1'b0, vram[3:0]} : vram[4:0];
+assign wv_pal_we = ce && vram_w_ppudata && pal_writes_valid && !wv_pal_full[4];
+assign wv_pal_a  = wv_pal_full[3:0];
+assign wv_pal_d  = ppu_dbus[5:0];
 
 endmodule  // PPU
 

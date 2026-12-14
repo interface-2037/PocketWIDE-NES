@@ -2516,7 +2516,13 @@ wire [1023:0] me;
 
 always @* begin
 	me = 1024'd0;
+`ifdef WV_MMC1_ONLY
+	// Fit-check trim: keep only mapper 1 (MMC1, Blaster Master). All other
+	// mapper and expansion-audio enables become constant 0 and are removed.
+	if ({flags[18:17],flags[7:0]} == 10'd1) me[1] = 1'b1;
+`else
 	me[{flags[18:17],flags[7:0]}] = 1'b1;
+`endif
 
 	// Mapper output to cart pins
 	{prg_aout[21:0], prg_allow,   chr_aout,   vram_a10,   vram_ce,   chr_allow,   prg_dout,   chr_dout,   irq,   audio} =

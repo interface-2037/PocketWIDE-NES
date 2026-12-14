@@ -19,6 +19,11 @@ module  mf_pllbase_0002(
 	// interface 'outclk3'
 	output wire outclk_3,
 
+	// wide view: video pixel clock and its 90 degree copy, and the compositor clock (twice the pixel clock)
+	output wire outclk_4,
+	output wire outclk_5,
+	output wire outclk_6,
+
 	// interface 'locked'
 	output wire locked
 );
@@ -27,7 +32,7 @@ module  mf_pllbase_0002(
 		.fractional_vco_multiplier("true"),
 		.reference_clock_frequency("74.25 MHz"),
 		.operation_mode("normal"),
-		.number_of_clocks(4),
+		.number_of_clocks(7),
 		.output_clock_frequency0("85.908992 MHz"),
 		.phase_shift0("0 ps"),
 		.duty_cycle0(50),
@@ -40,13 +45,13 @@ module  mf_pllbase_0002(
 		.output_clock_frequency3("5.369312 MHz"),
 		.phase_shift3("46561 ps"),
 		.duty_cycle3(50),
-		.output_clock_frequency4("0 MHz"),
+		.output_clock_frequency4("21.477248 MHz"),
 		.phase_shift4("0 ps"),
 		.duty_cycle4(50),
-		.output_clock_frequency5("0 MHz"),
-		.phase_shift5("0 ps"),
+		.output_clock_frequency5("21.477248 MHz"),
+		.phase_shift5("11640 ps"),
 		.duty_cycle5(50),
-		.output_clock_frequency6("0 MHz"),
+		.output_clock_frequency6("42.954496 MHz"),
 		.phase_shift6("0 ps"),
 		.duty_cycle6(50),
 		.output_clock_frequency7("0 MHz"),
@@ -86,7 +91,7 @@ module  mf_pllbase_0002(
 		.pll_subtype("General")
 	) altera_pll_i (
 		.rst	(rst),
-		.outclk	({outclk_3, outclk_2, outclk_1, outclk_0}),
+		.outclk	({outclk_6, outclk_5, outclk_4, outclk_3, outclk_2, outclk_1, outclk_0}),
 		.locked	(locked),
 		.fboutclk	( ),
 		.fbclk	(1'b0),
