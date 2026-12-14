@@ -3,13 +3,13 @@
     "magic": "APF_VER_1",
     "metadata": {
       "platform_ids": [
-        "nes"
+        "pocketwide_nes"
       ],
       "shortname": "PocketWIDENES",
       "description": "PocketWIDE NES: Blaster Master in 16:9, based on agg23 NES",
       "author": "Interface2037",
       "url": "https://github.com/interface-2037/PocketWIDE-NES",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "date_release": "2026-12-14"
     },
     "framework": {

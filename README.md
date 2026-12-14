@@ -10,6 +10,7 @@ PocketWIDE NES is by Interface 2037. It is built on the work of:
 
 - [agg23](https://github.com/agg23), whose [openFPGA-NES](https://github.com/agg23/openFPGA-NES) port to the Analogue Pocket this core is based on (from commit `be5f130`). agg23's original README is kept in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
 - The [MiSTer NES core](https://github.com/MiSTer-devel/NES_MiSTer), originally developed by [Ludvig Strigeus](https://github.com/strigeus/fpganes) and heavily developed by [@sorgelig](https://github.com/sorgelig), [@greyrogue](https://github.com/greyrogue), [@Kitrinx](https://github.com/Kitrinx), [@paulb-nl](https://github.com/paulb-nl) and many more.
+- Platform art by Interface 2037, made with the Inter typeface (SIL Open Font License); `src/platform_art.py` rebuilds it.
 - Core icon by [spiritualized1997](https://github.com/spiritualized1997).
 - [PicoRV32](https://github.com/YosysHQ/picorv32) by Claire Xenia Wolf (ISC license), the small CPU that runs the map program.
 
@@ -22,10 +23,14 @@ No game data is included in this repository or in its releases. You need your ow
 ## Installing
 
 1. Copy the `Cores` and `Platforms` folders from the release zip to the root of the Pocket's SD card (merge, don't replace, on macOS).
-2. Put your ROM in `/Assets/nes/common`.
+2. Put your ROM in `/Assets/pocketwide_nes/common`.
 3. Docked: set the display size to **Integer**. It fills a 1080p TV exactly; Integer Plus crops the picture and Stretch has no effect.
 
 Save states made with the earlier test builds (the `agg23.NESWide` folder) won't load in this core.
+
+From 1.0.1 the core has a platform of its own, **PocketWIDE NES** (`pocketwide_nes`), with its own menu art, so it no longer shares the NES platform's art with other NES cores. If you used 1.0.0, move your ROM from `/Assets/nes/common` to `/Assets/pocketwide_nes/common`; saves and save states made under the NES platform stay there and don't show in this core.
+
+![PocketWIDE NES platform art](docs/media/platform-art-preview.png)
 
 ## What changed from openFPGA-NES
 
