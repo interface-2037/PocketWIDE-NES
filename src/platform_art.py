@@ -33,9 +33,9 @@ f4=ImageFont.truetype(F+'Inter-Regular.otf',13)
 d.text((tx+2,134),'by Interface 2037',font=f4,fill=120)
 im.save(sys.argv[1]+'.png')
 im.resize((W*2,H*2),Image.NEAREST).save(sys.argv[1]+'_2x.png')
-# encode: storage = display rotated 90 deg counter-clockwise, 16-bit LE, gray in low byte
+# encode: storage = display rotated 90 deg counter-clockwise, 16-bit LE, low byte = 255 - brightness (255 = black)
 st=im.rotate(90,expand=True)
 data=bytearray()
-for p in st.getdata(): data+=bytes((p,0))
+for p in st.getdata(): data+=bytes((255-p,0))
 assert len(data)==171930
 open(sys.argv[1]+'.bin','wb').write(data)
