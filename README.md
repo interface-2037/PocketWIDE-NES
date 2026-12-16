@@ -12,6 +12,14 @@ This release supports **Blaster Master only**; other games are not supported in 
 
 [Watch the PocketWIDE NES video on YouTube](https://youtu.be/pZ60rhsWTKY).
 
+**Docked mode, 16:9 (640x360)** next to the original NES picture:
+
+![Original NES 256x240 next to PocketWIDE NES in docked mode, 640x360](docs/media/compare-docked-640x360.png)
+
+**Handheld mode, 10:9 (400x360)** on the Pocket's own screen, next to the original NES picture:
+
+![Original NES 256x240 next to PocketWIDE NES in handheld mode, 400x360](docs/media/compare-handheld-400x360.png)
+
 ## Credits
 
 PocketWIDE NES is by Interface 2037. It is built on the work of:
