@@ -62,6 +62,8 @@ module wv_comp (
     input  logic        show_all,           // the NES picture as it is: every pixel of the NES layer shows
     input  logic [3:0]  chr_bank,           // which 4 KB CHR bank the tile map uses (of 16)
     input  logic [63:0] region,             // rooms drawn (8x8 bit grid, row-major)
+    input  logic        no_rooms,           // Metroid: no room grid, the whole tile map shows
+    input  logic        solid,              // the map in one color, the background color (Metroid's short blanks)
     input  logic [95:0] col,                // 4 palettes x 4 colors, NES color numbers (6 bits each, entry 0 lowest)
     // memory write ports
     input  logic        tm_we,  input logic [15:0] tm_addr, input logic [9:0] tm_data,  // {pal, tile}
@@ -85,7 +87,7 @@ module wv_comp (
         rwy = wy - 16'sd32;
         rx = rwx[15:8];                       // floor((w - 32) / 256), arithmetic
         ry = rwy[15:8];
-        room_ok = rx >= 0 && rx < 8 && ry >= 0 && ry < 8 && region[{ry[2:0], rx[2:0]}];
+        room_ok = no_rooms || (rx >= 0 && rx < 8 && ry >= 0 && ry < 8 && region[{ry[2:0], rx[2:0]}]);
         sx = $signed({5'b0, px}) - cx;
         sy = $signed({5'b0, py}) - cy;
         ux = $signed({5'b0, px}) - hx;
@@ -153,7 +155,7 @@ module wv_comp (
             v3 <= v2;
             if (hudhit2)       begin ci3 <= hc2; black3 <= 1'b0; end
             else if (sprhit2)  begin ci3 <= sc2; black3 <= 1'b0; end
-            else if (room2)    begin ci3 <= c2 == 2'd0 ? col[5:0] : col[{pal2, c2} * 6 +: 6]; black3 <= 1'b0; end
+            else if (room2)    begin ci3 <= c2 == 2'd0 || solid ? col[5:0] : col[{pal2, c2} * 6 +: 6]; black3 <= 1'b0; end
             else               begin ci3 <= 6'd0; black3 <= 1'b1; end
         end
 

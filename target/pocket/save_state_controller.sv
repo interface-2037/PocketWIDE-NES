@@ -1,4 +1,6 @@
-module save_state_controller (
+module save_state_controller #(
+    parameter [23:0] RES_DELAY = 24'd10_737_000  // half a second of the NES out of reset
+) (
     input wire clk_74a,
     input wire clk_mem_85_9,
     input wire clk_ppu_21_47,
@@ -36,7 +38,33 @@ module save_state_controller (
     input wire [7:0] ss_be,
     output reg ss_ack,
 
-    input wire ss_busy
+    input wire ss_busy,
+    input wire ss_loaded,    // pulse: the core accepted and loaded the state
+
+    // Auto-resume (2.0.0-beta4). Blaster Master and Metroid only.
+    // Snapshot: when the Pocket's menu opens (before Quit or a cartridge swap) and before every save the Pocket
+    //   asks for (sleep, Memories), the state is also written to the resume buffer (nes_top, SDRAM), which the
+    //   Pocket keeps on the SD card as the game's resume file when the core closes.
+    // Resume: when a resume file came in at start-up, the game is held paused (and the screen black) until
+    //   half a second after it starts, then the file loads like any save state (the engine checks it the same
+    //   way). A wake (the Pocket's own load) or a save first, or Start fresh, cancels it; so does the menu
+    //   switch being off. No snapshot is taken while a resume waits, so the file isn't overwritten first.
+    input wire inmenu,       // clk_74a: the Pocket's menu is open
+    input wire allcomplete,  // clk_74a: the Pocket finished loading the data slots
+    input wire rb_loaded,    // a resume file came in since the core started
+    input wire nes_run,      // the NES is out of reset
+    input wire fresh,        // Start fresh (the core's reset from the menu)
+    input wire auto_en,      // Auto-resume is on
+    input wire [1:0] game,   // 1 Blaster Master, 2 Metroid, 0 another game
+    output reg resume_hold = 0,
+
+    // the resume buffer, one 64-bit word at a time (nes_top, clk_85_9; req and done toggle)
+    output reg rs_req = 0,
+    output reg rs_we = 0,
+    output reg [11:0] rs_idx = 0,
+    output reg [63:0] rs_wdata = 0,
+    input wire [63:0] rs_rdata,
+    input wire rs_done
 );
   wire savestate_load_s;
   wire savestate_start_s;
@@ -47,6 +75,15 @@ module save_state_controller (
   ) savestate_in (
       {savestate_load, savestate_start},
       {savestate_load_s, savestate_start_s},
+      clk_ppu_21_47
+  );
+
+  wire inmenu_s, allcomplete_s, rb_loaded_s, nes_run_s, rs_done_s;
+  synch_3 #(
+      .WIDTH(5)
+  ) resume_in (
+      {inmenu, allcomplete, rb_loaded, nes_run, rs_done},
+      {inmenu_s, allcomplete_s, rb_loaded_s, nes_run_s, rs_done_s},
       clk_ppu_21_47
   );
 
@@ -100,7 +137,9 @@ module save_state_controller (
 
   // TODO: Add endianness
   // assign ss_dout = {fifo_load_dout[47:32], fifo_load_dout[63:48], fifo_load_dout[15:0], fifo_load_dout[31:16]};
-  assign ss_dout = {
+  reg res_active = 0;     // a resume is loading: the engine reads the resume buffer
+  reg [63:0] res_word = 0;
+  wire [63:0] fifo_ss_dout = {
     fifo_load_dout[39:32],
     fifo_load_dout[47:40],
     fifo_load_dout[55:48],
@@ -110,6 +149,7 @@ module save_state_controller (
     fifo_load_dout[23:16],
     fifo_load_dout[31:24]
   };
+  assign ss_dout = res_active ? res_word : fifo_ss_dout;
 
   dcfifo_mixed_widths fifo_load (
       .data(bridge_wr_data),
@@ -216,6 +256,15 @@ module save_state_controller (
 
   localparam LOAD_APF_COMPLETE = LOAD_WAIT_APF_START + 1;
 
+  // auto-resume
+  localparam SNAP_WAIT_REQ = 40;  // snapshot: the engine saves into the resume buffer
+  localparam SNAP_WRITE = 41;
+  localparam RES_CHECK = 42;      // resume: read the buffer's header first
+  localparam RES_WAIT_REQ = 43;   // then the engine loads from the buffer
+  localparam RES_READ = 44;
+  localparam INV_WRITE = 45;      // Start fresh: mark the buffer empty
+  localparam CHECK_READ = 46;     // at start-up: is the file that came in this game's state?
+
   reg [7:0] state = NONE;
 
   reg save_state_saving_req = 0;
@@ -231,40 +280,150 @@ module save_state_controller (
   reg prev_savestate_start = 0;
   reg prev_savestate_load = 0;
   reg prev_ss_busy = 0;
+  reg ss_load_good = 0;   // the core took this state (a refused one leaves it 0, and the Pocket is told)
   reg prev_bridge_save_rd = 0;
+  reg apf_snap_then_save = 0;  // the snapshot running is the one before a save the Pocket asked for
+
+  // auto-resume
+  reg prev_inmenu = 0, prev_allcomplete = 0, prev_fresh = 0, prev_rs_done = 0;
+  reg snap_req = 0;       // the menu opened: take a snapshot when the engine is free
+  reg apf_start_req = 0;  // the Pocket asked for a save: snapshot first, then the save
+  reg inv_req = 0;        // Start fresh: mark the buffer empty
+  reg check_req = 0;      // a resume file came in: check it
+  reg checked = 0;        // checked once since the core started
+  reg armed = 0;          // a resume waits to load (the game is held paused)
+  // Until the Pocket has finished loading the slots, the core can't know whether a resume follows, but the
+  // game is already running (the cartridge loads first). So Blaster Master and Metroid are held paused and
+  // black from the start until that is settled: no title screen flashes up before the resume.
+  reg decided = 0;
+  reg [25:0] dec_timer = 0;  // three seconds of the NES out of reset at most, should the Pocket never finish
+  reg [23:0] res_timer = 0;
+  reg [11:0] op_idx = 0;
+  wire op_active = state >= SNAP_WAIT_REQ;
+  wire rs_back = rs_done_s != prev_rs_done;
+  wire game_ok = game != 2'd0;
+  // a resume file's header: tagged format 1, this game, this game's layout (Blaster Master 2, Metroid 3)
+  wire [31:0] rs_hdr = rs_rdata[63:32];
+  wire hdr_ok = rs_hdr[31:28] == 4'hA && rs_hdr[27:24] == 4'd1 && rs_hdr[21:20] == game &&
+                rs_hdr[23:22] == (game == 2'd2 ? 2'd3 : 2'd2) && game_ok;
+  // RES_DELAY (a parameter): half a second of the NES out of reset before the resume loads
 
   always @(posedge clk_ppu_21_47) begin
     prev_ss_busy <= ss_busy;
     prev_savestate_start <= savestate_start_s;
     prev_savestate_load <= savestate_load_s;
     prev_bridge_save_rd <= bridge_save_rd;
+    prev_inmenu <= inmenu_s;
+    prev_allcomplete <= allcomplete_s;
+    prev_fresh <= fresh;
+    prev_rs_done <= rs_done_s;
 
     ss_load <= 0;
     ss_save <= 0;
     ss_ack <= 0;
     fifo_save_write_req <= 0;
 
-    if (~fifo_load_empty && ~save_state_loading) begin
+    // the Pocket drops its start once it has seen the ack
+    if (~savestate_start_s) savestate_start_ack <= 0;
+
+    // ---- auto-resume requests ----
+    if (inmenu_s && ~prev_inmenu) snap_req <= 1;
+    if (allcomplete_s && ~prev_allcomplete) begin
+      if (rb_loaded_s && ~checked) begin
+        check_req <= 1;  // decided once the file is read
+        checked   <= 1;
+      end else if (~check_req && state != CHECK_READ) decided <= 1;  // no file came in: nothing to resume
+    end
+    if (~decided && nes_run_s) begin
+      if (dec_timer == 26'd64_431_000) decided <= 1;
+      else dec_timer <= dec_timer + 1'd1;
+    end
+    if (fresh && ~prev_fresh) begin
+      // Start fresh: no resume now, and the file the Pocket keeps is marked empty until the next snapshot
+      armed     <= 0;
+      check_req <= 0;
+      snap_req  <= 0;
+      inv_req   <= game_ok;
+      decided   <= 1;
+    end
+    // the Pocket loads or saves a state of its own first (a wake): no resume
+    if (armed && state < RES_CHECK &&
+        (~fifo_load_empty || (savestate_load_s && ~prev_savestate_load) || (savestate_start_s && ~prev_savestate_start))) begin
+      armed <= 0;
+    end
+    if (~fifo_load_empty || (savestate_load_s && ~prev_savestate_load) || (savestate_start_s && ~prev_savestate_start))
+      decided <= 1;
+    if (armed && nes_run_s && res_timer != RES_DELAY) res_timer <= res_timer + 1'd1;
+    resume_hold <= armed || (~decided && game_ok);
+
+    if (~fifo_load_empty && ~save_state_loading && ~op_active) begin
       // Begin save stating
       state <= LOAD_WAIT_REQ;
 
       save_state_loading <= 1;
+      ss_load_good <= 0;
 
       ss_load <= 1;
+    end else if (state == NONE && ~save_state_loading && ~ss_busy && fifo_load_empty) begin
+      // free: start the next piece of work
+      if (apf_start_req) begin
+        apf_start_req <= 0;
+        if (game_ok && ~armed && decided && nes_run_s) begin
+          // snapshot first; the Pocket's save follows (SNAP_WAIT_REQ)
+          state <= SNAP_WAIT_REQ;
+          op_idx <= 0;
+          ss_save <= 1;
+        end else begin
+          state <= SAVE_BUSY;
+          ss_save <= 1;
+        end
+      end else if (inv_req) begin
+        inv_req <= 0;
+        state <= INV_WRITE;
+        rs_we <= 1;
+        rs_idx <= 0;
+        rs_wdata <= 0;
+        rs_req <= ~rs_req;
+      end else if (check_req) begin
+        check_req <= 0;
+        state <= CHECK_READ;
+        rs_we <= 0;
+        rs_idx <= 0;
+        rs_req <= ~rs_req;
+      end else if (armed && res_timer == RES_DELAY) begin
+        if (auto_en && game_ok) begin
+          state <= RES_CHECK;
+          rs_we <= 0;
+          rs_idx <= 0;
+          rs_req <= ~rs_req;
+          savestate_load_busy <= 1;
+        end else begin
+          armed <= 0;
+        end
+      end else if (snap_req) begin
+        snap_req <= 0;
+        if (game_ok && ~armed && decided && nes_run_s) begin
+          state <= SNAP_WAIT_REQ;
+          op_idx <= 0;
+          apf_snap_then_save <= 0;
+          ss_save <= 1;
+          savestate_start_busy <= 1;
+        end
+      end
     end
 
     if (savestate_start_s && ~prev_savestate_start) begin
-      // Begin saving state
-      state <= SAVE_BUSY;
+      // The Pocket asks for a save: answer now, save when free (after a snapshot for the resume file)
+      apf_start_req <= 1;
+      apf_snap_then_save <= 1;
 
       savestate_start_ack <= 1;
+      savestate_start_busy <= 1;
       savestate_start_ok <= 0;
       savestate_start_err <= 0;
 
       savestate_load_ok <= 0;
       savestate_load_err <= 0;
-
-      ss_save <= 1;
     end else if (savestate_load_s && ~prev_savestate_load) begin
       // Begin APF savestate load (data is already copied into ss manager)
       save_state_saving_req <= 1;
@@ -322,6 +481,7 @@ module save_state_controller (
 
       // Loading
       LOAD_WAIT_REQ: begin
+        if (ss_loaded) ss_load_good <= 1;
         if (prev_ss_busy && ~ss_busy) begin
           // Finished load. Wait for APF ack
           state <= LOAD_WAIT_APF_START;
@@ -363,9 +523,87 @@ module save_state_controller (
         fifo_load_clr <= 0;
 
         savestate_load_busy <= 0;
-        savestate_load_ok <= 1;
+        savestate_load_ok <= ss_load_good;
+        savestate_load_err <= ~ss_load_good;
 
         save_state_loading <= 0;
+      end
+
+      // ---- auto-resume ----
+      SNAP_WAIT_REQ: begin
+        savestate_start_ack <= 0;
+        if (ss_req) begin
+          state <= SNAP_WRITE;
+          rs_we <= 1;
+          rs_idx <= op_idx;
+          rs_wdata <= ss_din;
+          rs_req <= ~rs_req;
+        end else if (prev_ss_busy && ~ss_busy) begin
+          // snapshot done; the Pocket's own save next, if it asked for one
+          if (apf_snap_then_save) begin
+            apf_snap_then_save <= 0;
+            apf_start_req <= 0;
+            state <= SAVE_BUSY;
+            ss_save <= 1;
+          end else begin
+            state <= NONE;
+            savestate_start_busy <= 0;
+          end
+        end
+      end
+      SNAP_WRITE: begin
+        if (rs_back) begin
+          state <= SNAP_WAIT_REQ;
+          op_idx <= op_idx + 1'd1;
+          ss_ack <= 1;
+        end
+      end
+      INV_WRITE: begin
+        if (rs_back) state <= NONE;
+      end
+      CHECK_READ: begin
+        if (rs_back) begin
+          state <= NONE;
+          armed <= hdr_ok;
+          res_timer <= 0;
+          decided <= 1;
+        end
+      end
+      RES_CHECK: begin
+        if (rs_back) begin
+          if (hdr_ok) begin
+            state <= RES_WAIT_REQ;
+            res_active <= 1;
+            op_idx <= 0;
+            ss_load <= 1;
+          end else begin
+            state <= NONE;
+            armed <= 0;
+            savestate_load_busy <= 0;
+          end
+        end
+      end
+      RES_WAIT_REQ: begin
+        if (ss_req) begin
+          state <= RES_READ;
+          rs_we <= 0;
+          rs_idx <= op_idx;
+          rs_req <= ~rs_req;
+        end else if (prev_ss_busy && ~ss_busy) begin
+          // loaded (or refused); the map program's own hold keeps the screen black until the view is ready
+          state <= NONE;
+          res_active <= 0;
+          armed <= 0;
+          savestate_load_busy <= 0;
+        end
+      end
+      RES_READ: begin
+        if (rs_back) begin
+          state <= RES_WAIT_REQ;
+          op_idx <= op_idx + 1'd1;
+          res_word <= rs_rdata;
+          ss_ack <= 1;
+        end
       end
     endcase
   end

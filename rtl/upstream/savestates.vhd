@@ -26,6 +26,7 @@ entity savestates is
       ss_lite                 : in     std_logic := '0';
       -- and with no cart RAM at all (Blaster Master: its board has none; nes_top): about 5 KB
       ss_noram                : in     std_logic := '0';
+      ss_mt                   : in     std_logic := '0';   -- Metroid: 8 KB of CHR RAM and 8 KB of cart RAM, no mapper RAM
             
       BUS_Din                 : out    std_logic_vector(BUS_buswidth-1 downto 0) := (others => '0');
       BUS_Adr                 : buffer std_logic_vector(BUS_busadr-1 downto 0) := (others => '0');
@@ -116,20 +117,86 @@ architecture arch of savestates is
    
    signal header_amount       : unsigned(31 downto 0) := to_unsigned(1, 32);
 
+   -- Save-state layouts (PocketWIDE NES). A layout says which memories a state holds and how big each is:
+   --   0 full:   everything (1.3 MB), any cart
+   --   1 lite:   no mapper RAM, no CHR, 32 KB of cart RAM (carts whose graphics are ROM)
+   --   2 noram:  as lite with no cart RAM (Blaster Master: its board has none)
+   --   3 mt:     no mapper RAM, 8 KB of CHR RAM, 8 KB of cart RAM (Metroid)
+   -- The header's first word tells a load what it holds. From 2.0.0 on it is tagged:
+   --   [31:28] x"A", [27:24] format version (1), [23:22] layout, [21:20] game (0 other, 1 Blaster Master,
+   --   2 Metroid), [19:0] the state's length in 32-bit words.
+   -- Older states (1.0.x and the 2.0.0 betas) hold only the length, which names the layout. A load reads the
+   -- header and loads with the layout the state was saved in, whatever this cart saves now, so states from
+   -- older versions keep working; it refuses (and the game keeps running) a state from a newer format, from
+   -- another game, or with a layout this cart can't take. Room for later: internal slots 53-63 are unused
+   -- (INTERNALSCOUNT), and a later format version adds after the memories. Rule for later versions: keep
+   -- reading every older format.
+   constant SS_TAG         : std_logic_vector(3 downto 0) := x"A";
+   constant SS_VERSION     : integer := 1;
+   type t_lay_words is array(0 to 3) of integer range 0 to STATESIZE;
+   constant LAY_WORDS      : t_lay_words := (STATESIZE,
+                                             STATESIZE - (8192 + 1048576 + 262144 - 32768) / 4,
+                                             STATESIZE - (8192 + 1048576 + 262144) / 4,
+                                             STATESIZE - (8192 + 1048576 - 8192 + 262144 - 8192) / 4);
+   signal lay_cur          : integer range 0 to 3;          -- what this cart saves
+   signal lay_ld           : integer range 0 to 3 := 0;     -- what the state being loaded holds
+   signal lay_use          : integer range 0 to 3;
+   signal loading_lay      : std_logic := '0';
+   signal game_cur         : std_logic_vector(1 downto 0);
+   signal hdr_word         : std_logic_vector(31 downto 0);
+   signal hdr_ok           : std_logic;
+   signal hdr_lay          : integer range 0 to 3;
+   signal hdr_tagged_ok    : std_logic;
+   signal hdr_legacy_ok    : std_logic;
+   signal hdr_legacy_lay   : integer range 0 to 3;
+   signal lay_fits         : std_logic;
+
+   function lay_size(lay : integer range 0 to 3; t : integer range 0 to SAVETYPESCOUNT) return integer is
+   begin
+      if (t >= SAVETYPESCOUNT) then return 0; end if;
+      if (lay = 0) then return savetypes(t).SIZE; end if;
+      if (t = 1) then return 0; end if;                              -- mapper RAM: full states only
+      if (t = 2) then
+         if (lay = 3) then return 8192; else return 0; end if;       -- CHR: Metroid's 8 KB of CHR RAM
+      end if;
+      if (t = 5) then
+         if (lay = 1) then return 32768; elsif (lay = 3) then return 8192; else return 0; end if;
+      end if;
+      return savetypes(t).SIZE;                                      -- OAM, nametables, CPU RAM
+   end function;
+
 begin 
 
    savestate_busy <= '0' when state = IDLE else '1';
 
-   -- short state: no mapper-internal RAM (only MMC5, VRC5 and Namco 163 have it, none of them a short-state mapper),
-   -- no CHR, 32 KB of cart RAM or none
-   type_size  <= 0     when savetype_counter >= SAVETYPESCOUNT else
-                 0     when ss_lite = '1' and savetype_counter = 1 else
-                 0     when ss_lite = '1' and savetype_counter = 2 else
-                 0     when ss_lite = '1' and ss_noram = '1' and savetype_counter = 5 else
-                 32768 when ss_lite = '1' and savetype_counter = 5 else
-                 savetypes(savetype_counter).SIZE;
-   state_size <= STATESIZE - (8192 + 1048576 + 262144) / 4 when ss_lite = '1' and ss_noram = '1' else
-                 STATESIZE - (8192 + 1048576 + 262144 - 32768) / 4 when ss_lite = '1' else STATESIZE;
+   lay_cur  <= 3 when ss_mt = '1' else 2 when ss_lite = '1' and ss_noram = '1' else 1 when ss_lite = '1' else 0;
+   game_cur <= "10" when ss_mt = '1' else "01" when ss_noram = '1' else "00";
+   lay_use  <= lay_ld when loading_lay = '1' else lay_cur;
+   type_size  <= lay_size(lay_use, savetype_counter);
+   state_size <= LAY_WORDS(lay_cur);
+
+   -- reading a header
+   hdr_word <= bus_out_Dout(63 downto 32);
+   hdr_lay  <= to_integer(unsigned(hdr_word(23 downto 22)));
+   hdr_legacy_lay <= 0 when unsigned(hdr_word) = LAY_WORDS(0) else
+                     1 when unsigned(hdr_word) = LAY_WORDS(1) else
+                     2 when unsigned(hdr_word) = LAY_WORDS(2) else 3;
+   hdr_legacy_ok  <= '1' when unsigned(hdr_word) = LAY_WORDS(0) or unsigned(hdr_word) = LAY_WORDS(1) or
+                              unsigned(hdr_word) = LAY_WORDS(2) or unsigned(hdr_word) = LAY_WORDS(3) else '0';
+   hdr_tagged_ok  <= '1' when hdr_word(31 downto 28) = SS_TAG and unsigned(hdr_word(27 downto 24)) = SS_VERSION and
+                              unsigned(hdr_word(19 downto 0)) = LAY_WORDS(hdr_lay) and
+                              hdr_word(21 downto 20) = game_cur else '0';
+   -- which layouts this cart can take: a full state always; a lite one on a cart whose graphics are ROM;
+   -- Blaster Master's and Metroid's only on that game
+   lay_fits <= '1' when (hdr_tagged_ok = '1' and hdr_lay = 0) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 0) else
+               '1' when ((hdr_tagged_ok = '1' and hdr_lay = 1) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 1)) and
+                        ss_lite = '1' and ss_mt = '0' else
+               '1' when ((hdr_tagged_ok = '1' and hdr_lay = 2) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 2)) and
+                        game_cur = "01" else
+               '1' when ((hdr_tagged_ok = '1' and hdr_lay = 3) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 3)) and
+                        game_cur = "10" else '0';
+   hdr_ok <= '1' when (hdr_tagged_ok = '1' or (hdr_word(31 downto 28) /= SS_TAG and hdr_legacy_ok = '1')) and
+                      lay_fits = '1' else '0';
 
    process (clk)
    begin
@@ -141,6 +208,7 @@ begin
          reset_ss      <= '0';
          reset_delay   <= '0';
          load_done     <= '0';
+         if (state = IDLE) then loading_lay <= '0'; end if;
 
          bus_out_be    <= x"FF";
          
@@ -183,7 +251,9 @@ begin
                   state          <= SAVESIZEAMOUNT;
                   bus_out_Adr    <= std_logic_vector(to_unsigned(savestate_address, 26));
                   bus_out_rnw    <= '0';
-                  bus_out_Din    <= std_logic_vector(to_unsigned(state_size, 32)) & std_logic_vector(header_amount);
+                  bus_out_Din    <= SS_TAG & std_logic_vector(to_unsigned(SS_VERSION, 4)) &
+                                    std_logic_vector(to_unsigned(lay_cur, 2)) & game_cur &
+                                    std_logic_vector(to_unsigned(state_size, 20)) & std_logic_vector(header_amount);
                   bus_out_ena    <= '1';
                   if (increaseSSHeaderCount = '0') then
                      bus_out_be  <= x"F0";
@@ -283,7 +353,9 @@ begin
                
             when LOAD_HEADERAMOUNTCHECK =>
                if (bus_out_done = '1') then
-                  if (bus_out_Dout(63 downto 32) = std_logic_vector(to_unsigned(state_size, 32))) then
+                  if (hdr_ok = '1') then
+                     if (hdr_tagged_ok = '1') then lay_ld <= hdr_lay; else lay_ld <= hdr_legacy_lay; end if;
+                     loading_lay          <= '1';
                      header_amount        <= unsigned(bus_out_Dout(31 downto 0));
                      state                <= LOADINTERNALS_READ;
                      bus_out_Adr          <= std_logic_vector(to_unsigned(savestate_address + HEADERCOUNT, 26));
@@ -336,6 +408,7 @@ begin
                      state             <= IDLE;
                      loading_savestate <= '0';
                      sleep_savestate   <= '0';
+                     loading_lay       <= '0';
                      load_done         <= '1';
                   end if;
                end if;

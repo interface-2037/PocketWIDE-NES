@@ -1,9 +1,11 @@
 module nes_top (
     output wire [127:0] wv_tap,   // wide view: read-only CPU/PPU taps and the ROM loader's writes
     output wire [34:0] wv_load,   // wide view: {downloading, loader write, address, data}
-    output wire [63:0] wv_ss,     // wide view: what a save-state load writes back
+    output wire [66:0] wv_ss,     // wide view: what a save-state load writes back
     output wire ss_lite,          // this cart saves a short state (nes.v)
     output wire ss_noram,         // ... without cart RAM: Blaster Master, whose board has none
+    output wire ss_mt,            // Metroid's short state: its 8 KB of CHR RAM and 8 KB of cart RAM
+    output wire [1:0] wv_game,    // wide view: the game, by its PRG fingerprint: 1 Blaster Master, 2 Metroid, 0 another
     output wire wv_ssbusy,        // wide view: a save or load is running (the screen stays black)
     input clk_74a,
     input clk_ppu_21_47,
@@ -108,6 +110,25 @@ module nes_top (
     input wire ss_ack,
 
     output wire ss_busy,
+    output wire ss_loaded,   // one pulse when a state load finished (none when the state was refused)
+
+    // Auto-resume (2.0.0-beta4). The game's resume file (data slot 12) lives in SDRAM at 0x1F00000, 32 KB,
+    // in the same format as a save state: file byte 8i+j is byte j (bits 8j+7:8j) of state word i.
+    // The Pocket reads and writes the file through rb_* (like the save file through sd_buff_*);
+    // save_state_controller reads and writes one 64-bit word at a time through rs_* (req and done toggle).
+    input wire rb_wr,
+    input wire rb_rd,
+    input wire [14:0] rb_addr,
+    input wire [7:0] rb_dout,
+    output wire [7:0] rb_din,
+    input wire rs_req,
+    input wire rs_we,
+    input wire [11:0] rs_idx,
+    input wire [63:0] rs_wdata,
+    output wire [63:0] rs_rdata,
+    output wire rs_done,
+    input wire resume_hold,  // keep the NES paused: a resume is waiting to load
+    output wire nes_run,     // the NES is out of reset
 
     // SDRAM
     output wire [12:0] dram_a,
@@ -190,7 +211,7 @@ module nes_top (
   wire pal_video = |sys_type;
 
   always_ff @(posedge clk_ppu_21_47) begin
-    pausecore <= sleep_savestate;
+    pausecore <= sleep_savestate || resume_hold;
 
     if (!corepaused) begin
       videopause_ce <= nes_ce + 1'd1;
@@ -225,6 +246,7 @@ module nes_top (
       .wv_ss         (wv_ss),
       .ss_lite       (ss_lite),
       .ss_noram      (ss_noram),
+      .ss_mt         (ss_mt),
       .emphasis      (emphasis),
       .cycle         (cycle),
       .scanline      (scanline),
@@ -286,6 +308,7 @@ module nes_top (
       .SaveStateExt_load(savestate_load),
 
       .savestate_busy(ss_busy),
+      .state_loaded(state_loaded),
 
       .SAVE_out_Din(ss_din),  // data read from savestate
       .SAVE_out_Dout(ss_dout),  // data written to savestate
@@ -527,6 +550,7 @@ module nes_top (
   always @(posedge clk_ppu_21_47) if (loader_done) mapper_flags <= loader_flags;
   assign wv_load = {downloading, loader_write, loader_addr, loader_write_data};
   assign wv_ssbusy = ss_busy;
+  assign ss_loaded = state_loaded;
 
   // Blaster Master (USA) by its 128 KB of PRG: rotate-left-5-xor over the bytes in order (0x0900E316). Its board
   // (MMC1, no PRG RAM) has no cart RAM and the game never writes $6000-$7FFF, so its save states leave cart RAM out.
@@ -536,6 +560,7 @@ module nes_top (
   reg [24:0] bm_last = 25'd0;
   reg bm_more = 1'b0;      // PRG past 128 KB
   reg is_bm = 1'b0;
+  reg is_mt = 1'b0;        // Metroid (USA): same rule, 0xD3125CBF; its board (MMC1, 8 KB CHR RAM, 8 KB PRG RAM)
   always @(posedge clk_ppu_21_47) begin
     if (loader_write && loader_addr < 25'h20000) begin
       bm_last <= loader_addr;
@@ -549,12 +574,19 @@ module nes_top (
       end
     end
     if (loader_write && loader_addr >= 25'h20000 && loader_addr < 25'h200000) bm_more <= 1'b1;
-    if (downloading) is_bm <= 1'b0;
-    else if (loader_done)
+    if (downloading) begin
+      is_bm <= 1'b0;
+      is_mt <= 1'b0;
+    end else if (loader_done) begin
       is_bm <= bm_h == 32'h0900E316 && bm_n == 18'h20000 && !bm_more &&
                loader_flags[7:0] == 8'd1 && !loader_flags[15] && !loader_flags[25];
+      is_mt <= bm_h == 32'hD3125CBF && bm_n == 18'h20000 && !bm_more &&
+               loader_flags[7:0] == 8'd1 && loader_flags[15];
+    end
   end
   assign ss_noram = is_bm && ss_lite;
+  assign ss_mt = is_mt;
+  assign wv_game = is_bm ? 2'd1 : is_mt ? 2'd2 : 2'd0;
 
   // reset after download
   reg [7:0] download_reset_cnt;
@@ -587,6 +619,7 @@ module nes_top (
   //   end
 
   wire reset_nes = ~init_reset_n || download_reset || loader_fail || hold_reset || external_reset || clearing_ram;
+  assign nes_run = ~reset_nes;
   // arm_reset || bk_loading || bk_loading_req || (old_sys_type != status[24:23]);
 
   //   reg [1:0] old_sys_type;
@@ -641,18 +674,25 @@ module nes_top (
 
   wire save_busy;
 
-  // SDRAM controller is stupid and only detects the rising edge of read and write
-  // iff the rising edge occurs on a non-busy cycle
-  wire save_wr = sd_buff_wr && ~save_busy;
-  wire save_rd = sd_buff_rd && ~save_busy;
-
-  // sleep_savestate is set by NES core to indicate save state transition is occuring
-  // Savestate_* is set by the NES core to control SDRAM for state
-  // save_addr is set by controller in this code
-  wire [24:0] ch2_addr = sleep_savestate ? Savestate_SDRAMAddr : {7'b0001111, save_addr};
-  wire ch2_wr = sleep_savestate ? Savestate_SDRAMWrEn : save_wr;
-  wire [7:0] ch2_din = sleep_savestate ? Savestate_SDRAMWriteData : sd_buff_dout;
-  wire ch2_rd = sleep_savestate ? Savestate_SDRAMRdEn : save_rd;
+  // Channel 2: sleep_savestate is set by the NES core while a save state runs, and the engine's Savestate_*
+  // drive the channel then; save_addr is the save file's (and the RAM clear's) address.
+  // Auto-resume: the resume buffer and the resume file share channel 2 (resume_port.sv)
+  wire [24:0] ch2_addr;
+  wire ch2_wr, ch2_rd;
+  wire [7:0] ch2_din;
+  resume_port resume_port (
+      .clk(clk_85_9),
+      .rs_req(rs_req), .rs_we(rs_we), .rs_idx(rs_idx), .rs_wdata(rs_wdata), .rs_rdata(rs_rdata), .rs_done(rs_done),
+      .sleep_savestate(sleep_savestate),
+      .ss_sdram_addr(Savestate_SDRAMAddr), .ss_sdram_rd(Savestate_SDRAMRdEn), .ss_sdram_wr(Savestate_SDRAMWrEn),
+      .ss_sdram_din(Savestate_SDRAMWriteData),
+      .rb_wr(rb_wr), .rb_rd(rb_rd), .rb_addr(rb_addr), .rb_dout(rb_dout),
+      .save_addr(save_addr), .sd_buff_wr(sd_buff_wr), .sd_buff_rd(sd_buff_rd), .sd_buff_dout(sd_buff_dout),
+      .clearing_ram(clearing_ram),
+      .save_busy(save_busy), .save_dout(save_dout),
+      .ch2_addr(ch2_addr), .ch2_wr(ch2_wr), .ch2_rd(ch2_rd), .ch2_din(ch2_din)
+  );
+  assign rb_din = save_dout;
 
   assign Savestate_SDRAMReadData = save_dout;
 

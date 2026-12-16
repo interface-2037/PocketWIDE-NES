@@ -85,9 +85,10 @@ module NES(
 	output [15:0] sample,         // sample generated from APU
 	output  [5:0] color,          // pixel generated from PPU
 	output [127:0] wv_tap,        // wide view: read-only taps of the CPU and PPU buses
-	output  [63:0] wv_ss,         // wide view: what a save-state load writes back (CPU RAM, nametables, palette)
+	output  [66:0] wv_ss,         // wide view: what a save-state load writes back (CPU RAM, nametables, palette, CHR RAM)
 	output        ss_lite,        // this cart saves a short state (see below); core_top reports its size to the Pocket
 	input         ss_noram,       // ... and without cart RAM (nes_top: Blaster Master)
+	input         ss_mt,          // Metroid's short state: 8 KB of CHR RAM, 8 KB of cart RAM (nes_top)
 	output  [1:0] joypad_clock,   // Set to 1 for each joypad to clock it.
 	output  [2:0] joypad_out,     // Set to 1 to strobe joypads. Then set to zero to keep the value.
 	input   [4:0] joypad1_data,   // Port1
@@ -971,6 +972,7 @@ savestates savestates (
 	.paused                 (corepause_active_delay),
 	.ss_lite                (ss_lite),
 	.ss_noram               (ss_noram),
+	.ss_mt                  (ss_mt),
 
 	.BUS_Din                (SaveStateBus_Din),
 	.BUS_Adr                (SaveStateBus_Adr),
@@ -1048,7 +1050,9 @@ wire wv_ss_pal = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr >= 1
 wire [9:0] wv_ss_palj = SaveStateBus_Adr - 10'd7;
 wire wv_ss_ppu1 = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr == 10'd4;   // PPU: bg pattern table, bg on
 wire wv_ss_map1 = loading_savestate && SaveStateBus_wren && SaveStateBus_Adr == 10'd32;  // MMC1: CHR banks, mode, mirroring
+wire wv_ss_chr = Savestate_RAMWrEn && Savestate_RAMType == 3'd2 && Savestate_RAMAddr[24:13] == 12'h100; // CHR RAM, 0x200000
 assign wv_ss = {
+	Savestate_RAMAddr[12:11], wv_ss_chr,              // [66:65] [64]
 	SaveStateBus_Din[19:10], SaveStateBus_Din[9], SaveStateBus_Din[6:5],              // [63:54] [53] [52:51] MMC1 regs
 	wv_ss_map1, wv_ss_ppu1,                           // [50] [49]
 	SaveStateBus_Din[29:24], SaveStateBus_Din[21:16], SaveStateBus_Din[13:8], SaveStateBus_Din[5:0], // [48:25] entries 12+j, 8+j, 4+j, j

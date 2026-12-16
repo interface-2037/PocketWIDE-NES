@@ -312,6 +312,8 @@ module core_top (
       bridge_rd_data <= sd_read_data;
     end else if (bridge_addr[31:28] == 4'h4) begin
       bridge_rd_data <= save_state_bridge_read_data;
+    end else if (bridge_addr[31:28] == 4'h5) begin
+      bridge_rd_data <= rb_read_data;
     end
   end
 
@@ -358,6 +360,9 @@ module core_top (
         32'h310: begin
           turbo_speed <= bridge_wr_data[2:0];
         end
+        32'h314: begin
+          auto_resume <= bridge_wr_data[0];
+        end
       endcase
     end
   end
@@ -385,6 +390,7 @@ module core_top (
   wire dataslot_requestwrite_ok = 1;
 
   wire dataslot_allcomplete;
+  wire osnotify_inmenu;  // the Pocket's menu is open (host command 00B0)
 
   // TODO: Use mapper_has_savestate (and sync it)
   wire savestate_supported = 1;
@@ -399,9 +405,15 @@ module core_top (
   wire ss_noram;
   reg [1:0] ss_noram_74 = 2'b00;
   always @(posedge clk_74a) ss_noram_74 <= {ss_noram_74[0], ss_noram};
-  wire [31:0] savestate_size = !ss_lite_74[1] ? 32'h144008 : ss_noram_74[1] ? 32'h002008 : 32'h00A008;
-  // Add buffer of 0x1000 for extra data that we'll just discard on loading
-  wire [31:0] savestate_maxloadsize = savestate_size + 32'h1000;
+  // Metroid saves its 8 KB of CHR RAM and 8 KB of cart RAM (nes_top ss_mt): 21,256 bytes, reported 0x6008.
+  wire ss_mt;
+  reg [1:0] ss_mt_74 = 2'b00;
+  always @(posedge clk_74a) ss_mt_74 <= {ss_mt_74[0], ss_mt};
+  wire [31:0] savestate_size = ss_mt_74[1] ? 32'h006008 :
+                               !ss_lite_74[1] ? 32'h144008 : ss_noram_74[1] ? 32'h002008 : 32'h00A008;
+  // Loads take any size up to a full state plus 0x1000 of slack: each state's header says which layout it
+  // holds (savestates.vhd), so a full state from 1.0.x still loads after this cart moved to a short layout.
+  wire [31:0] savestate_maxloadsize = 32'h145008;
 
   wire savestate_start;
   wire savestate_start_ack;
@@ -462,6 +474,7 @@ module core_top (
       .savestate_load_err (savestate_load_err),
 
       .osnotify_docked(wv_docked_74),
+      .osnotify_inmenu(osnotify_inmenu),
 
       .datatable_addr(datatable_addr),
       .datatable_wren(datatable_wren),
@@ -483,6 +496,20 @@ module core_top (
 
   wire has_save;
 
+  wire [1:0] wv_game;    // 1 Blaster Master, 2 Metroid, 0 another game (nes_top, by the ROM's fingerprint)
+  wire external_reset_s;
+  reg auto_resume = 1;  // Auto-resume (menu check, on unless switched off)
+  wire auto_resume_s;
+
+  // Auto-resume: the resume file is one save state, as long as the game's (save_state_controller)
+  localparam [31:0] RESUME_SIZE_BM = 32'd4872, RESUME_SIZE_MT = 32'd21256;
+  reg dt_turn = 0;
+  reg [1:0] wv_game_74a = 2'd0, wv_game_74 = 2'd0;
+  always @(posedge clk_74a) begin
+    wv_game_74a <= wv_game;
+    wv_game_74  <= wv_game_74a;
+  end
+
   always @(posedge clk_74a) begin
     if (dataslot_requestwrite) is_downloading <= 1;
     else if (dataslot_allcomplete) is_downloading <= 0;
@@ -494,11 +521,17 @@ module core_top (
       datatable_data <= 0;
       datatable_wren <= 0;
     end else begin
-      // Write sram size
+      // Sizes the Pocket writes back to the SD card, by data slot index (not id), taking turns:
+      // index 1 the save file, index 2 the resume file (as long as this game's state; none for other games)
       datatable_wren <= 1;
-      datatable_data <= has_save ? 32'h40_000 : 32'h0;
-      // Data slot index 1, not id 1
-      datatable_addr <= 1 * 2 + 1;
+      dt_turn <= ~dt_turn;
+      if (dt_turn) begin
+        datatable_data <= wv_game_74 == 2'd1 ? RESUME_SIZE_BM : wv_game_74 == 2'd2 ? RESUME_SIZE_MT : 32'h0;
+        datatable_addr <= 2 * 2 + 1;
+      end else begin
+        datatable_data <= has_save ? 32'h40_000 : 32'h0;
+        datatable_addr <= 1 * 2 + 1;
+      end
     end
   end
 
@@ -573,9 +606,66 @@ module core_top (
       .write_data(sd_buff_dout)
   );
 
+  // Auto-resume (2.0.0-beta4): the resume file, data slot 12 at 0x50000000, 32 KB at most, kept in SDRAM by nes_top.
+  // The Pocket loads it before the game starts and writes it back to the SD card when the core closes
+  // (Quit, a cartridge swap, sleep), with the snapshot save_state_controller took when the menu opened.
+  wire [31:0] rb_read_data;
+  wire rb_wr, rb_rd;
+  wire [14:0] rb_addr_in, rb_addr_out;
+  wire [14:0] rb_addr = rb_wr ? rb_addr_in : rb_addr_out;
+  wire [7:0] rb_din, rb_dout;
+
+  data_unloader #(
+      .ADDRESS_MASK_UPPER_4(4'h5),
+      .ADDRESS_SIZE(15),
+      .READ_MEM_CLOCK_DELAY(7)
+  ) resume_data_unloader (
+      .clk_74a(clk_74a),
+      .clk_memory(clk_ppu_21_47),
+
+      .bridge_rd(bridge_rd),
+      .bridge_endian_little(bridge_endian_little),
+      .bridge_addr(bridge_addr),
+      .bridge_rd_data(rb_read_data),
+
+      .read_en  (rb_rd),
+      .read_addr(rb_addr_out),
+      .read_data(rb_din)
+  );
+
+  data_loader #(
+      .ADDRESS_MASK_UPPER_4(4'h5),
+      .ADDRESS_SIZE(15),
+      .WRITE_MEM_CLOCK_DELAY(7),
+      .WRITE_MEM_EN_CYCLE_LENGTH(3)
+  ) resume_data_loader (
+      .clk_74a(clk_74a),
+      .clk_memory(clk_ppu_21_47),
+
+      .bridge_wr(bridge_wr),
+      .bridge_endian_little(bridge_endian_little),
+      .bridge_addr(bridge_addr),
+      .bridge_wr_data(bridge_wr_data),
+
+      .write_en  (rb_wr),
+      .write_addr(rb_addr_in),
+      .write_data(rb_dout)
+  );
+
+  // a resume file came in since the core started (a fresh bitstream clears this; the SDRAM keeps the last one)
+  reg rb_loaded = 0;
+  always @(posedge clk_ppu_21_47) if (rb_wr) rb_loaded <= 1;
+
+  wire rs_req, rs_we, rs_done;
+  wire [11:0] rs_idx;
+  wire [63:0] rs_wdata, rs_rdata;
+  wire resume_hold;
+  wire nes_run;
+
   // Save states
   // Save state unloader
   wire ss_busy;
+  wire ss_loaded;
   wire [63:0] ss_din;
   wire [63:0] ss_dout;
   wire [25:0] ss_addr;
@@ -628,7 +718,24 @@ module core_top (
       .ss_be  (ss_be),
       .ss_ack (ss_ack),
 
-      .ss_busy(ss_busy)
+      .ss_busy(ss_busy),
+      .ss_loaded(ss_loaded),
+
+      // Auto-resume
+      .inmenu(osnotify_inmenu),
+      .allcomplete(dataslot_allcomplete),
+      .rb_loaded(rb_loaded),
+      .nes_run(nes_run),
+      .fresh(external_reset_s),
+      .auto_en(auto_resume_s),
+      .game(wv_game),
+      .resume_hold(resume_hold),
+      .rs_req(rs_req),
+      .rs_we(rs_we),
+      .rs_idx(rs_idx),
+      .rs_wdata(rs_wdata),
+      .rs_rdata(rs_rdata),
+      .rs_done(rs_done)
   );
 
   // Core
@@ -703,7 +810,6 @@ module core_top (
   wire square_pixels_s;
   wire allow_extra_sprites_s;
   wire [2:0] selected_palette_s;
-  wire external_reset_s;
 
   wire multitap_enabled_s;
   wire lightgun_enabled_s;
@@ -711,6 +817,14 @@ module core_top (
 
   wire [2:0] turbo_speed_s;
   wire swap_controllers_s;
+
+  synch_3 #(
+      .WIDTH(1)
+  ) auto_resume_sync (
+      auto_resume,
+      auto_resume_s,
+      clk_ppu_21_47
+  );
 
   synch_3 #(
       .WIDTH(24)
@@ -758,7 +872,7 @@ module core_top (
 
   wire [127:0] wv_tap;   // wide view: NES taps and the ROM loader's writes (read only)
   wire [34:0] wv_load;
-  wire [63:0] wv_ss;
+  wire [66:0] wv_ss;
   wire wv_ssbusy;        // a save or load is running (the screen goes black)
   wire wv_blank;         // wv_feed: keep the screen black
 
@@ -768,6 +882,8 @@ module core_top (
       .wv_ss(wv_ss),
       .ss_lite(ss_lite),
       .ss_noram(ss_noram),
+      .ss_mt(ss_mt),
+      .wv_game(wv_game),
       .wv_ssbusy(wv_ssbusy),
       .clk_74a(clk_74a),
       .clk_ppu_21_47(clk_ppu_21_47),
@@ -864,6 +980,21 @@ module core_top (
       .ss_load(ss_load),
 
       .ss_busy(ss_busy),
+      .ss_loaded(ss_loaded),
+
+      .rb_wr(rb_wr),
+      .rb_rd(rb_rd),
+      .rb_addr(rb_addr),
+      .rb_dout(rb_dout),
+      .rb_din(rb_din),
+      .rs_req(rs_req),
+      .rs_we(rs_we),
+      .rs_idx(rs_idx),
+      .rs_wdata(rs_wdata),
+      .rs_rdata(rs_rdata),
+      .rs_done(rs_done),
+      .resume_hold(resume_hold),
+      .nes_run(nes_run),
 
       .ss_din (ss_din),
       .ss_dout(ss_dout),
@@ -922,6 +1053,7 @@ module core_top (
   localparam [9:0] WV_V_TOTAL = 10'd524, WV_VDE0 = 10'd10;
   localparam [8:0] WV_SYNC_LINE = 9'd160;
   localparam signed [15:0] WV_HUD_Y = 16'sd120;  // the HUD copy: NES rows 0-239 shown at view rows 120-359
+  localparam signed [15:0] WV_MT_HUD_X = -16'sd16, WV_MT_HUD_Y = 16'sd300;  // Metroid: NES (24, 34) at view (8, 334)
 
   wire [8:0] wv_scanline = wv_tap[108:100];
   wire [8:0] wv_cycle = wv_tap[99:91];
@@ -932,7 +1064,12 @@ module core_top (
   // which wv_comp pins to the view's bottom-left corner instead of drawing it where the NES screen is.
   wire [8:0] wv_fx = wv_cycle - 9'd2;
   wire wv_fb_we = wv_tap[0] && wv_fx < 9'd256 && wv_scanline < 9'd240;
-  wire wv_hud_px = wv_tap[7] && wv_fx >= 9'd16 && wv_fx < 9'd24 && wv_scanline >= 9'd96 && wv_scanline < 9'd216;
+  // Metroid's HUD (energy and missiles, sprites at Y $21 and $2B, x $18-$3F): rows 34-51, x 24-63, pinned 8 pixels
+  // in from the view's bottom-left corner.
+  wire wv_mt = wv_game == 2'd2;
+  wire wv_hud_px = wv_tap[7] && (wv_mt ?
+      wv_fx >= 9'd24 && wv_fx < 9'd64 && wv_scanline >= 9'd34 && wv_scanline < 9'd52 :
+      wv_fx >= 9'd16 && wv_fx < 9'd24 && wv_scanline >= 9'd96 && wv_scanline < 9'd216);
 
   // from the map program (wv_feed, below)
   wire wv_show_map;
@@ -978,7 +1115,7 @@ module core_top (
     wv_line_prev <= wv_scanline;
     if (wv_scanline == WV_SYNC_LINE && wv_line_prev != WV_SYNC_LINE) wv_resync <= 1'b1;
     if (wv_frame_start) begin
-      wv_black <= wv_blank;    // whole frames only
+      wv_black <= wv_blank || resume_hold;    // whole frames only (and while a resume waits to load)
       if (wv_show_map) wv_map_seen <= 1'b1;
       wv_slot <= {!(wv_map_seen || wv_show_map), !wv_docked};
     end
@@ -1101,6 +1238,7 @@ module core_top (
 
   // the map program and its hardware
   wire [63:0] wv_region;
+  wire wv_solid;         // the map in one color: Metroid's short blanks between rooms
   wire [3:0] wv_chr_bank;
   wire [95:0] wv_col;
   wire wv_tm_we, wv_chr_we;
@@ -1109,6 +1247,7 @@ module core_top (
   wire [7:0] wv_chr_data;
   wv_feed feed (
       .clk(clk_ppu_21_47), .reset(~pll_core_locked), .tap(wv_tap), .load(wv_load), .ss(wv_ss), .ss_busy(wv_ssbusy),
+      .game(wv_game), .solid(wv_solid),
       .frame_start(wv_frame_start_ppu), .docked(wv_dock_p[2]), .show_map(wv_show_map), .blank(wv_blank),
       .vx(wv_vx), .vy(wv_vy), .cx(wv_cx), .cy(wv_cy), .region(wv_region), .chr_bank(wv_chr_bank), .col(wv_col),
       .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
@@ -1120,8 +1259,9 @@ module core_top (
   wv_comp wv (
       .clk(clk_wv_42_95), .ce(wv_ce), .wclk(clk_ppu_21_47), .fb_clk(clk_ppu_21_47),
       .vx(wv_vx_o), .vy(wv_vy_o), .cx(wv_cx_o), .cy(wv_cy_o),
-      .hx(16'sd0), .hy(WV_HUD_Y), .hud_on(wv_map_on), .show_all(~wv_map_on), .chr_bank(wv_chr_bank),
-      .region(wv_map_on ? wv_region : 64'd0), .col(wv_col),
+      .hx(wv_mt ? WV_MT_HUD_X : 16'sd0), .hy(wv_mt ? WV_MT_HUD_Y : WV_HUD_Y), .hud_on(wv_map_on), .show_all(~wv_map_on),
+      .chr_bank(wv_chr_bank),
+      .region(wv_map_on ? wv_region : 64'd0), .no_rooms(wv_map_on && wv_mt), .solid(wv_map_on && wv_solid), .col(wv_col),
       .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
       .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data),
       .fb_we(wv_fb_we), .fb_addr({wv_scanline[7:0], wv_fx[7:0]}), .fb_data({wv_hud_px, wv_tap[7] && !wv_hud_px, wv_tap[6:1]}),
