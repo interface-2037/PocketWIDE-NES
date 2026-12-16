@@ -2,7 +2,15 @@
 
 A wide-view NES core for the Analogue Pocket. It shows Blaster Master with the map of the surrounding area filling the screen: **16:9 when docked** (640x360) and **10:9 on the Pocket screen** (400x360), instead of the NES's 4:3 picture.
 
-This first release supports **Blaster Master only**; other games are not supported in this build. More games may come in a later version.
+This release supports **Blaster Master only**; other games are not supported in this build. More games may come in a later version.
+
+## Watch it
+
+[![PocketWIDE NES: Blaster Master in 16:9 on the Analogue Pocket](https://img.youtube.com/vi/pZ60rhsWTKY/hqdefault.jpg)](https://youtu.be/pZ60rhsWTKY)
+
+*Widen your view, not your pixels.*
+
+[Watch the PocketWIDE NES video on YouTube](https://youtu.be/pZ60rhsWTKY).
 
 ## Credits
 
@@ -11,7 +19,7 @@ PocketWIDE NES is by Interface 2037. It is built on the work of:
 - [agg23](https://github.com/agg23), whose [openFPGA-NES](https://github.com/agg23/openFPGA-NES) port to the Analogue Pocket this core is based on (from commit `be5f130`). agg23's original README is kept in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
 - The [MiSTer NES core](https://github.com/MiSTer-devel/NES_MiSTer), originally developed by [Ludvig Strigeus](https://github.com/strigeus/fpganes) and heavily developed by [@sorgelig](https://github.com/sorgelig), [@greyrogue](https://github.com/greyrogue), [@Kitrinx](https://github.com/Kitrinx), [@paulb-nl](https://github.com/paulb-nl) and many more.
 - Platform art by Interface 2037, made with the Inter typeface (SIL Open Font License); `src/platform_art.py` rebuilds it.
-- Core icon by [spiritualized1997](https://github.com/spiritualized1997).
+- Author icon by Interface 2037 (from 1.0.1). Earlier builds used the core icon by [spiritualized1997](https://github.com/spiritualized1997) from openFPGA-NES.
 - [PicoRV32](https://github.com/YosysHQ/picorv32) by Claire Xenia Wolf (ISC license), the small CPU that runs the map program.
 
 Please report problems with the wide view here, not to agg23 or the MiSTer team.
@@ -22,8 +30,8 @@ No game data is included in this repository or in its releases. You need your ow
 
 ## Installing
 
-1. Copy the `Cores` and `Platforms` folders from the release zip to the root of the Pocket's SD card (merge, don't replace, on macOS).
-2. Put your ROM in `/Assets/pocketwide_nes/common`.
+1. Download the latest zip from [Releases](https://github.com/interface-2037/PocketWIDE-NES/releases) and copy its `Cores` and `Platforms` folders to the root of the Pocket's SD card (merge, don't replace, on macOS).
+2. Put your Blaster Master ROM in `/Assets/pocketwide_nes/common` (make the folder if it isn't there).
 3. Docked: set the display size to **Integer**. It fills a 1080p TV exactly; Integer Plus crops the picture and Stretch has no effect.
 
 Save states made with the earlier test builds (the `agg23.NESWide` folder) won't load in this core.
