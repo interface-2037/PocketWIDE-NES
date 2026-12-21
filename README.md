@@ -66,3 +66,10 @@ From 1.0.1 the core has a platform of its own, **PocketWIDE NES** (`pocketwide_n
 ## License
 
 GPL-3.0, the same as openFPGA-NES and the MiSTer NES core. See [LICENSE](LICENSE). PicoRV32 keeps its own ISC license notice in `target/pocket/picorv32.v`.
+
+## Support
+
+If this project is useful to you, you can support Interface 2037 on Buy Me a Coffee:
+https://buymeacoffee.com/interface2037
+
+Supporter donations help cover hardware, tools, and time for new releases and updates. Thank you!
