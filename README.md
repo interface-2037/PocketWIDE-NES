@@ -1,8 +1,12 @@
 # PocketWIDE NES
 
-A wide-view NES core for the Analogue Pocket. It shows Blaster Master with the map of the surrounding area filling the screen: **16:9 when docked** (640x360) and **10:9 on the Pocket screen** (400x360), instead of the NES's 4:3 picture.
+A wide-view NES core for the Analogue Pocket. It shows **Blaster Master** and **Metroid** (USA) with the map of the surrounding area filling the screen: **16:9 when docked** (640x360) and **10:9 on the Pocket screen** (400x360), instead of the NES's 4:3 picture.
 
-This release supports **Blaster Master only**; other games are not supported in this build. More games may come in a later version.
+From 2.0.0 one core plays both games and picks the wide view for each by itself when the ROM loads. Other games are not supported in this build.
+
+### Swap & Resume
+
+Blaster Master and Metroid now resume on their own. Quit the core, switch cartridges, or turn the Pocket off, and next time you open that game it carries on from the moment you left, just like waking from sleep. Each game keeps its own spot in a small `.resume` file in the Saves folder. To start a game from the beginning, choose **Start fresh** in the core's settings; to turn the feature off, untick **Auto-resume**.
 
 ## Watch it
 
@@ -38,15 +42,19 @@ Please report problems with the wide view here, not to agg23 or the MiSTer team.
 
 ## Bring your own ROM
 
-No game data is included in this repository or in its releases. You need your own legally obtained Blaster Master ROM (NTSC, the original US release). The core recognises it by a checksum when it loads; the map program reads the game's own map tables from the loaded ROM while it runs.
+No game data is included in this repository or in its releases. You need your own legally obtained ROMs: Blaster Master and Metroid, the original NTSC US releases. The core recognises each by a checksum of its program data when it loads, so a ROM with an untidy header works too; the map program reads the game's own map tables from the loaded ROM while it runs.
 
 ## Installing
 
 1. Download the latest zip from [Releases](https://github.com/interface-2037/PocketWIDE-NES/releases) and copy its `Cores` and `Platforms` folders to the root of the Pocket's SD card (merge, don't replace, on macOS).
-2. Put your Blaster Master ROM in `/Assets/pocketwide_nes/common` (make the folder if it isn't there).
+2. Put your Blaster Master and Metroid ROMs in `/Assets/pocketwide_nes/common` (make the folder if it isn't there).
 3. Docked: set the display size to **Integer**. It fills a 1080p TV exactly; Integer Plus crops the picture and Stretch has no effect.
 
 Save states made with the earlier test builds (the `agg23.NESWide` folder) won't load in this core.
+
+### Save states carry over
+
+From 2.0.0 every save state starts with a version tag that says which game and which memory layout it holds, and the core reads that tag when it loads. States from 1.0.0, 1.0.1 and the 2.0.0 test builds have no tag; the core recognises their layout by their size and loads them as they are, with nothing to do on your part. A state it can't use (one from another game, or from a newer version of the core) is refused: the Pocket shows an error and the game carries on. Later versions keep reading every earlier format.
 
 From 1.0.1 the core has a platform of its own, **PocketWIDE NES** (`pocketwide_nes`), with its own menu art, so it no longer shares the NES platform's art with other NES cores. If you used 1.0.0, move your ROM from `/Assets/nes/common` to `/Assets/pocketwide_nes/common`; saves and save states made under the NES platform stay there and don't show in this core.
 
