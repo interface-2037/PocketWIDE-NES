@@ -41,12 +41,14 @@ static inline void hw_tmap(int idx, int val) { HW_TMAP[idx] = (uint32_t)val; }
 #define IO_LINE    9    /* r: the NES scanline now (0-261) */
 #define IO_LOADS   10   /* r: counts finished save-state loads (and wakes from sleep) */
 #define IO_NTAREA  11   /* r: nametable writes since the game last wrote $14, saturating at 65535 */
+#define IO_GAME    12   /* r: the game, from the ROM's fingerprint: 1 Blaster Master, 2 Metroid, 0 another game */
 #define IO_VX      16   /* w: the view (16-bit signed) */
 #define IO_VY      17
 #define IO_CX      18
 #define IO_CY      19
 #define IO_REG_LO  20
 #define IO_REG_HI  21
-#define IO_COMMIT  22   /* w: bit 0 = show the wide view; the values go live at the next video frame */
+#define IO_COMMIT  22   /* w: bit 0 = show the wide view, bit 1 = one solid colour (Metroid's short blanks);
+                         the values go live at the next video frame */
 #endif
 #endif

@@ -1,9 +1,9 @@
 {
     "name": "PocketWIDENES",
     "displayName": "PocketWIDE NES",
-    "description": "Wide view (16:9 docked, 10:9 handheld) NES core for Blaster Master, based on agg23 openFPGA-NES",
+    "description": "Wide view (16:9 docked, 10:9 handheld) NES core for Blaster Master and Metroid, based on agg23 openFPGA-NES",
     "author": "Interface 2037",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "license": "GPL-3.0-or-later",
     "repository": "https://github.com/interface-2037/PocketWIDE-NES",
     "keywords": [

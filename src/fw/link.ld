@@ -1,4 +1,4 @@
-MEMORY { RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 12K }
+MEMORY { RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 24K }
 SECTIONS {
     .text : { *(.text.start) *(.text*) *(.rodata*) *(.srodata*) } > RAM
     .data : { *(.data*) *(.sdata*) } > RAM

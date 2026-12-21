@@ -64,16 +64,17 @@ From 1.0.1 the core has a platform of its own, **PocketWIDE NES** (`pocketwide_n
 
 - `target/pocket/wv_feed.sv`: takes snapshots of the game's camera, player position and scroll, and copies of the nametables, for the wide view.
 - `target/pocket/wv_comp.sv`: draws the wide map view at the beam and scales it to the 16:9 or 10:9 frame.
-- `target/pocket/picorv32.v`: a small RISC-V CPU that runs the map program (`wv_fw.hex` / `wv_fw.mif`).
-- `src/fw/`: the map program's source (area map, camera and room rules).
-- `rtl/upstream/savestates.vhd`, `rtl/nes_top.sv`, `target/pocket/core_top.v`: smaller save states for Blaster Master (4,872 bytes) and the wide view's own state, so sleep, wake and save states keep the view.
+- `target/pocket/picorv32.v`: a small RISC-V CPU that runs the map program (`wv_fw.hex` for simulation, `wv_fw_lo.mif` and `wv_fw_hi.mif` for Quartus).
+- `src/fw/`: the map program's source: `fw_core.c` for Blaster Master, `mt_core.c` for Metroid (area map, camera and room rules), `fw_main.c` the main loop.
+- `rtl/upstream/savestates.vhd`, `rtl/nes_top.sv`, `target/pocket/core_top.v`, `target/pocket/save_state_controller.sv`: smaller save states (Blaster Master 4,872 bytes, Metroid 21,256 bytes) with a version tag, older states loaded by their layout, and the wide view's own state, so sleep, wake and save states keep the view.
+- `rtl/resume_port.sv`, `target/pocket/core_top.v`, `target/pocket/save_state_controller.sv`: auto-resume. A snapshot goes into a hidden `.resume` data slot (kept in SDRAM) when the Pocket menu opens and before every Pocket save, and loads by itself when Blaster Master or Metroid starts; the menu has Auto-resume and Start fresh.
 - Video timing, PLL and constraints updated for the larger frame.
 
 ## Building
 
-1. Map program (only when `src/fw` changes): with `riscv64-unknown-elf-gcc` installed, run `src/fw/build.sh`. It builds `wv_fw.hex` and `wv_fw.mif` and copies them into `target/pocket/`. The program must stay under 2816 words.
+1. Map program (only when `src/fw` changes): with `riscv64-unknown-elf-gcc` installed, run `src/fw/build.sh`. It builds `wv_fw.hex`, `wv_fw_lo.mif` and `wv_fw_hi.mif` in `src/fw`; copy all three into `target/pocket/`. The program must stay under 5888 words (the script checks).
 2. Core: compile `projects/nes_pocket.qpf` with Quartus Prime Lite 21.1, for example `docker run --rm -v "$PWD":/build raetro/quartus:21.1 quartus_sh --flow compile projects/nes_pocket.qpf`. Check that every timing corner is positive.
-3. Package: bit-reverse `projects/output_files/nes_pocket.rbf` to `Cores/Interface2037.PocketWIDENES/nes_wide.rev` (the openFPGA reverse step), and put it beside the files in `pkg/pocket/Cores/Interface2037.PocketWIDENES`.
+3. Package: bit-reverse each byte of `projects/output_files/nes_pocket.rbf` (the openFPGA reverse step), add four `0xFF` bytes at the end, save it as `Cores/Interface2037.PocketWIDENES/nes_wide.rev`, and put it beside the files in `pkg/pocket/Cores/Interface2037.PocketWIDENES`.
 
 ## License
 

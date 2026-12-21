@@ -20,6 +20,38 @@ static void publish(const struct fw_out *o)
 }
 #define FW_PUBLISH(o) publish(o)
 #include "fw_core.c"
+#include "mt_core.h"
+
+/* Metroid: the snapshot registers hold Metroid's bytes (the hardware picks them by game) */
+void mt_hold(int vx, int vy)
+{
+    HW_IO[IO_VX] = (uint32_t)vx;
+    HW_IO[IO_VY] = (uint32_t)vy;
+    HW_IO[IO_COMMIT] = 3u;
+}
+
+static void mt_run(uint32_t st)
+{
+    struct mt_in in;
+    struct mt_out out;
+    uint32_t a = HW_IO[IO_CAMX], b = HW_IO[IO_CAMY], sc = HW_IO[IO_SCROLL];
+    in.area = (int)HW_IO[IO_AREA];       /* $74 */
+    in.dir = (int)(a & 0xFF);            /* $49 */
+    in.row = (int)(a >> 8 & 0xFF);       /* $4F */
+    in.col = (int)(b & 0xFF);            /* $50 */
+    in.ctrl = (int)(b >> 8 & 0xFF);      /* $FF */
+    in.sx = (int)(sc & 0xFF);            /* $FD */
+    in.sy = (int)(sc >> 8 & 0xFF);       /* $FC */
+    in.mirroring = (int)(st & 3);
+    in.bg_on = (int)(st >> 2 & 1);
+    in.docked = (int)(st >> 4 & 1);
+    mt_frame(&in, &out);
+    if (out.show) {
+        HW_IO[IO_VX] = (uint32_t)out.vx;
+        HW_IO[IO_VY] = (uint32_t)out.vy;
+    }
+    HW_IO[IO_COMMIT] = (out.show ? 1u : 0u) | (out.solid ? 2u : 0u);
+}
 
 int main(void)
 {
@@ -28,8 +60,12 @@ int main(void)
     for (;;) {
         HW_IO[IO_COMMIT] = 0;
         fw_reset();
+        mt_reset();
         while (!(HW_IO[IO_STATUS] & 8))         /* wait for the game */
             ;
+        uint32_t game = HW_IO[IO_GAME];          /* 1 Blaster Master, 2 Metroid, 0 any other game: no wide view */
+        if (game == 2)
+            mt_prepare();
         uint32_t frame = HW_IO[IO_FRAME], loads = HW_IO[IO_LOADS];
         while (HW_IO[IO_STATUS] & 8) {
             /* a save-state load (or a wake from sleep) puts the game somewhere else: the hardware's copies
@@ -38,10 +74,17 @@ int main(void)
                 loads = HW_IO[IO_LOADS];
                 HW_IO[IO_COMMIT] = 0;
                 fw_reset();
+                mt_reset();
             }
-            while (HW_IO[IO_FRAME] == frame)    /* the next vertical blank; meanwhile paint the area */
-                fw_idle(8);
+            while (HW_IO[IO_FRAME] == frame) {  /* the next vertical blank; meanwhile paint the area */
+                if (game == 1)
+                    fw_idle(8);
+                else if (game == 2)
+                    mt_idle();
+            }
             frame = HW_IO[IO_FRAME];
+            if (HW_IO[IO_GAME] != game)         /* the game id came after rom_ok: start over with it */
+                break;
             /* the game writes its scroll in the vertical blank: wait for that write, or line 260 */
             uint32_t snap = HW_IO[IO_SNAPCNT];
             for (;;) {
@@ -51,7 +94,14 @@ int main(void)
             }
             if (HW_IO[IO_SNAPCNT] == 0)         /* no scroll write yet since the game started */
                 continue;
-            uint32_t st = HW_IO[IO_STATUS], sc = HW_IO[IO_SCROLL];
+            uint32_t st = HW_IO[IO_STATUS];
+            if (game == 2) {
+                mt_run(st);
+                continue;
+            }
+            if (game != 1)
+                continue;
+            uint32_t sc = HW_IO[IO_SCROLL];
             in.area = (int)HW_IO[IO_AREA];
             in.cam_x = (int)HW_IO[IO_CAMX];
             in.cam_y = (int)HW_IO[IO_CAMY];
