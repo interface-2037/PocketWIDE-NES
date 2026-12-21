@@ -12,6 +12,10 @@ This release supports **Blaster Master only**; other games are not supported in 
 
 [Watch the PocketWIDE NES video on YouTube](https://youtu.be/pZ60rhsWTKY).
 
+[![Metroid on Analogue Pocket: handheld and docked in PocketWIDE NES 2.0.0](https://img.youtube.com/vi/X-Ns6cZXaHo/hqdefault.jpg)](https://youtu.be/X-Ns6cZXaHo)
+
+[Watch Metroid in PocketWIDE NES 2.0.0 on YouTube](https://youtu.be/X-Ns6cZXaHo).
+
 **Docked mode, 16:9 (640x360)** next to the original NES picture:
 
 ![Original NES 256x240 next to PocketWIDE NES in docked mode, 640x360](docs/media/compare-docked-640x360.png)
