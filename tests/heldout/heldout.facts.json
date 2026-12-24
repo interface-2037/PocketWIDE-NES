@@ -1,0 +1,25 @@
+{
+ "schema": "pwnes-facts/1",
+ "produced_by": "written by hand for the held-out level set (tests/rooms/variants/heldout.json) after the freeze at 7252e3b",
+ "game": {"title": "PWIDE ROOMS held-out", "region": "none", "revision": "1"},
+ "rom": {"sha256": "cbb5e0085f1c14311047b48c67555f1be44e7335fd420051150069ff7c7f9e65", "mapper": 2,
+         "prg_bytes": 65536, "chr_bytes": 0},
+ "ram": {"area": "0x310", "camera_x": {"lo": "0x312"}, "camera_y": {"fixed": 0}, "scroll": ["0x311"]},
+ "camera": {"mode": "rooms", "room_x": "scroll0", "room_px_w": 256},
+ "map": {"format": "metatile-rooms",
+         "metatiles": {"defs_prg_offset": "0x4000", "count": 47, "def_stride": 8, "room_w": 16, "room_h": 15,
+                       "rooms_prg_offset": "0x4400", "rooms": 11, "room_stride": 240},
+         "levels": [{"area": 0, "prg_offset": "0x7001", "width_tiles": 128, "height_tiles": 30},
+                    {"area": 1, "prg_offset": "0x8001", "width_tiles": 224, "height_tiles": 30}],
+         "chr": {"source": "ram"}},
+ "view": {"outside": {"rows": 40, "above": {"tile": 0, "palette": 0}, "below": {"tile": 4, "palette": 2},
+                      "beside": {"tile": 0, "palette": 0}},
+          "banner": {"row": -4, "every": 24, "palette": 0, "cells": [15, null, "PACKAGE LOADED", null, 15]}},
+ "evidence": [
+  {"fact": "rom.identity", "how": "pwnes scan of the built held-out ROM", "confidence": "verified"},
+  {"fact": "ram.camera_x", "how": "rooms.s (same engine): CAMFINE $0312, CAMROOM $0311", "confidence": "verified"},
+  {"fact": "ram.camera_y", "how": "rooms.s: one screen tall", "confidence": "verified"},
+  {"fact": "map.format", "how": "rooms.s DEFS/ROOMS; the build's table has 47 metatiles and 11 rooms", "confidence": "verified"},
+  {"fact": "map.levels", "how": "ISLAND 4 rooms at $B000 bank 1, MINES 7 rooms at $8000 bank 2", "confidence": "verified"}
+ ]
+}

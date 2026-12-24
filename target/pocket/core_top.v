@@ -386,6 +386,7 @@ module core_top (
 
   wire dataslot_requestwrite;
   wire [15:0] dataslot_requestwrite_id;
+  wire [31:0] dataslot_requestwrite_size;   // candidate: slot 13's size for pk_session
   wire dataslot_requestwrite_ack = 1;
   wire dataslot_requestwrite_ok = 1;
 
@@ -409,7 +410,11 @@ module core_top (
   wire ss_mt;
   reg [1:0] ss_mt_74 = 2'b00;
   always @(posedge clk_74a) ss_mt_74 <= {ss_mt_74[0], ss_mt};
-  wire [31:0] savestate_size = ss_mt_74[1] ? 32'h006008 :
+  // 3.0: other carts on a board that fits Metroid's layout (nes.v ss_short3) save the same 21 KB state
+  wire ss_short3;
+  reg [1:0] ss_short3_74 = 2'b00;
+  always @(posedge clk_74a) ss_short3_74 <= {ss_short3_74[0], ss_short3};
+  wire [31:0] savestate_size = (ss_mt_74[1] || ss_short3_74[1]) ? 32'h006008 :
                                !ss_lite_74[1] ? 32'h144008 : ss_noram_74[1] ? 32'h002008 : 32'h00A008;
   // Loads take any size up to a full state plus 0x1000 of slack: each state's header says which layout it
   // holds (savestates.vhd), so a full state from 1.0.x still loads after this cart moved to a short layout.
@@ -451,6 +456,7 @@ module core_top (
 
       .dataslot_requestwrite    (dataslot_requestwrite),
       .dataslot_requestwrite_id (dataslot_requestwrite_id),
+      .dataslot_requestwrite_size(dataslot_requestwrite_size),
       .dataslot_requestwrite_ack(dataslot_requestwrite_ack),
       .dataslot_requestwrite_ok (dataslot_requestwrite_ok),
 
@@ -503,6 +509,17 @@ module core_top (
 
   // Auto-resume: the resume file is one save state, as long as the game's (save_state_controller)
   localparam [31:0] RESUME_SIZE_BM = 32'd4872, RESUME_SIZE_MT = 32'd21256;
+  // 3.0: another game (game 0) resumes too when its state is short: Metroid's layout on a CHR-RAM board
+  // (2,657 words) or the lite layout on a CHR-ROM board (4,705 words, 32 KB of cart RAM). Its file holds one
+  // more word after the state, the ROM's fingerprint, because every game-0 state carries the same game tag.
+  localparam [31:0] RESUME_SIZE_G0_L3 = 32'd21264, RESUME_SIZE_G0_L1 = 32'd37648;
+  wire [63:0] game_trail;
+  wire [31:0] game_fp128;
+  wire game_legacy_ok;
+  wire [1:0] g0_lay = wv_game != 2'd0 ? 2'd0 : ss_short3 ? 2'd3 : (ss_lite && !ss_noram) ? 2'd1 : 2'd0;
+  wire [12:0] g0_tr_idx = g0_lay == 2'd3 ? 13'd2657 : 13'd4705;
+  wire [31:0] resume_size_g0 = ss_short3_74[1] ? RESUME_SIZE_G0_L3 :
+                               (ss_lite_74[1] && !ss_noram_74[1]) ? RESUME_SIZE_G0_L1 : 32'h0;
   reg dt_turn = 0;
   reg [1:0] wv_game_74a = 2'd0, wv_game_74 = 2'd0;
   always @(posedge clk_74a) begin
@@ -513,6 +530,15 @@ module core_top (
   always @(posedge clk_74a) begin
     if (dataslot_requestwrite) is_downloading <= 1;
     else if (dataslot_allcomplete) is_downloading <= 0;
+  end
+
+  // candidate: from the Pocket's first slot read-back request (Quit, Load Cartridge) until it starts writing slots
+  // again, the map program's SDRAM reads wait (resume_port): the Pocket's reads of the save and resume files have
+  // no ack, so a package read on channel 2 could hand it wrong bytes
+  reg wv_dm_block = 0;
+  always @(posedge clk_74a) begin
+    if (dataslot_requestread) wv_dm_block <= 1;
+    else if (dataslot_requestwrite) wv_dm_block <= 0;
   end
 
   always @(posedge clk_74a or negedge pll_core_locked) begin
@@ -526,7 +552,7 @@ module core_top (
       datatable_wren <= 1;
       dt_turn <= ~dt_turn;
       if (dt_turn) begin
-        datatable_data <= wv_game_74 == 2'd1 ? RESUME_SIZE_BM : wv_game_74 == 2'd2 ? RESUME_SIZE_MT : 32'h0;
+        datatable_data <= wv_game_74 == 2'd1 ? RESUME_SIZE_BM : wv_game_74 == 2'd2 ? RESUME_SIZE_MT : resume_size_g0;
         datatable_addr <= 2 * 2 + 1;
       end else begin
         datatable_data <= has_save ? 32'h40_000 : 32'h0;
@@ -606,18 +632,18 @@ module core_top (
       .write_data(sd_buff_dout)
   );
 
-  // Auto-resume (2.0.0-beta4): the resume file, data slot 12 at 0x50000000, 32 KB at most, kept in SDRAM by nes_top.
+  // Auto-resume (2.0.0-beta4): the resume file, data slot 12 at 0x50000000, 64 KB at most (3.0), kept in SDRAM by nes_top.
   // The Pocket loads it before the game starts and writes it back to the SD card when the core closes
   // (Quit, a cartridge swap, sleep), with the snapshot save_state_controller took when the menu opened.
   wire [31:0] rb_read_data;
   wire rb_wr, rb_rd;
-  wire [14:0] rb_addr_in, rb_addr_out;
-  wire [14:0] rb_addr = rb_wr ? rb_addr_in : rb_addr_out;
+  wire [15:0] rb_addr_in, rb_addr_out;
+  wire [15:0] rb_addr = rb_wr ? rb_addr_in : rb_addr_out;
   wire [7:0] rb_din, rb_dout;
 
   data_unloader #(
       .ADDRESS_MASK_UPPER_4(4'h5),
-      .ADDRESS_SIZE(15),
+      .ADDRESS_SIZE(16),
       .READ_MEM_CLOCK_DELAY(7)
   ) resume_data_unloader (
       .clk_74a(clk_74a),
@@ -635,7 +661,7 @@ module core_top (
 
   data_loader #(
       .ADDRESS_MASK_UPPER_4(4'h5),
-      .ADDRESS_SIZE(15),
+      .ADDRESS_SIZE(16),
       .WRITE_MEM_CLOCK_DELAY(7),
       .WRITE_MEM_EN_CYCLE_LENGTH(3)
   ) resume_data_loader (
@@ -652,15 +678,62 @@ module core_top (
       .write_data(rb_dout)
   );
 
+  // 3.0: the game package, data slot 13 at 0x60000000, 64 KB at most, kept in SDRAM at 0x1E00000 by nes_top.
+  // The map program reads it there (wv_feed DMA) once the ROM has loaded; nothing else depends on its timing.
+  wire pk_wr;
+  wire [15:0] pk_addr;
+  wire [7:0] pk_dout;
+  data_loader #(
+      .ADDRESS_MASK_UPPER_4(4'h6),
+      .ADDRESS_SIZE(16),
+      .WRITE_MEM_CLOCK_DELAY(7),
+      .WRITE_MEM_EN_CYCLE_LENGTH(3)
+  ) package_data_loader (
+      .clk_74a(clk_74a),
+      .clk_memory(clk_ppu_21_47),
+
+      .bridge_wr(bridge_wr),
+      .bridge_endian_little(bridge_endian_little),
+      .bridge_addr(bridge_addr),
+      .bridge_wr_data(bridge_wr_data),
+
+      .write_en  (pk_wr),
+      .write_addr(pk_addr),
+      .write_data(pk_dout)
+  );
+  wire wv_dm_req, wv_dm_done;
+  wire [21:0] wv_dm_addr;
+  wire [63:0] wv_dm_rdata;
+  wire wv_pkg_on, wv_pkg_no_rooms;
+  // candidate (start order): wv_feed holds a game without a built-in profile until its package runs or is refused;
+  // the NES stays paused and black meanwhile, and a resume waits until after it (wv_feed, save_state_controller)
+  wire wv_pk_hold;
+  wire signed [15:0] wv_pkg_hx, wv_pkg_hy;
+  reg [1:0] wv_slots_done_s = 2'd0;
+  always @(posedge clk_ppu_21_47) wv_slots_done_s <= {wv_slots_done_s[0], dataslot_allcomplete};
+
+  // candidate (v3-pkg-session): what slot 13 got in this load (pk_session.sv)
+  wire pk_fresh_s;
+  wire [16:0] pk_size_s, pk_count_s;
+  pk_session pk_sess (
+      .clk_74a(clk_74a), .requestwrite(dataslot_requestwrite), .requestwrite_id(dataslot_requestwrite_id),
+      .requestwrite_size(dataslot_requestwrite_size), .allcomplete(dataslot_allcomplete),
+      .bridge_wr(bridge_wr), .bridge_addr(bridge_addr),
+      .clk(clk_ppu_21_47), .fresh(pk_fresh_s), .size(pk_size_s), .count(pk_count_s));
+
   // a resume file came in since the core started (a fresh bitstream clears this; the SDRAM keeps the last one)
   reg rb_loaded = 0;
   always @(posedge clk_ppu_21_47) if (rb_wr) rb_loaded <= 1;
 
   wire rs_req, rs_we, rs_done;
-  wire [11:0] rs_idx;
+  wire [12:0] rs_idx;
   wire [63:0] rs_wdata, rs_rdata;
   wire resume_hold;
   wire nes_run;
+  // (gated with nes_run: Blaster Master and Metroid are known from the end of the loader, 255 clocks before the NES
+  // leaves reset, so for them the hold never reaches the NES, its picture or the resume)
+  wire pk_hold_run = wv_pk_hold && nes_run;
+  wire nes_hold = resume_hold || pk_hold_run;
 
   // Save states
   // Save state unloader
@@ -729,7 +802,13 @@ module core_top (
       .fresh(external_reset_s),
       .auto_en(auto_resume_s),
       .game(wv_game),
+      .g0_lay(g0_lay),
+      .g0_trail(game_trail),
+      .g0_fp128(game_fp128),
+      .g0_legacy_ok(game_legacy_ok),
+      .g0_tr_idx(g0_tr_idx),
       .resume_hold(resume_hold),
+      .pk_ready(~pk_hold_run),
       .rs_req(rs_req),
       .rs_we(rs_we),
       .rs_idx(rs_idx),
@@ -883,6 +962,10 @@ module core_top (
       .ss_lite(ss_lite),
       .ss_noram(ss_noram),
       .ss_mt(ss_mt),
+      .ss_short3(ss_short3),
+      .game_trail(game_trail),
+      .game_fp128(game_fp128),
+      .game_legacy_ok(game_legacy_ok),
       .wv_game(wv_game),
       .wv_ssbusy(wv_ssbusy),
       .clk_74a(clk_74a),
@@ -993,7 +1076,15 @@ module core_top (
       .rs_wdata(rs_wdata),
       .rs_rdata(rs_rdata),
       .rs_done(rs_done),
-      .resume_hold(resume_hold),
+      .dm_req(wv_dm_req),
+      .dm_block(wv_dm_block),
+      .dm_addr(wv_dm_addr),
+      .dm_rdata(wv_dm_rdata),
+      .dm_done(wv_dm_done),
+      .pk_wr(pk_wr),
+      .pk_addr(pk_addr),
+      .pk_dout(pk_dout),
+      .resume_hold(nes_hold),
       .nes_run(nes_run),
 
       .ss_din (ss_din),
@@ -1115,7 +1206,7 @@ module core_top (
     wv_line_prev <= wv_scanline;
     if (wv_scanline == WV_SYNC_LINE && wv_line_prev != WV_SYNC_LINE) wv_resync <= 1'b1;
     if (wv_frame_start) begin
-      wv_black <= wv_blank || resume_hold;    // whole frames only (and while a resume waits to load)
+      wv_black <= wv_blank || nes_hold;    // whole frames only (and while a resume waits to load)
       if (wv_show_map) wv_map_seen <= 1'b1;
       wv_slot <= {!(wv_map_seen || wv_show_map), !wv_docked};
     end
@@ -1251,7 +1342,12 @@ module core_top (
       .frame_start(wv_frame_start_ppu), .docked(wv_dock_p[2]), .show_map(wv_show_map), .blank(wv_blank),
       .vx(wv_vx), .vy(wv_vy), .cx(wv_cx), .cy(wv_cy), .region(wv_region), .chr_bank(wv_chr_bank), .col(wv_col),
       .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
-      .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data)
+      .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data),
+      .slots_done(wv_slots_done_s[1]),
+      .pk_fresh(pk_fresh_s), .pk_size(pk_size_s), .pk_count(pk_count_s),
+      .dm_req(wv_dm_req), .dm_addr(wv_dm_addr), .dm_rdata(wv_dm_rdata), .dm_done(wv_dm_done),
+      .pkg_on(wv_pkg_on), .pkg_hx(wv_pkg_hx), .pkg_hy(wv_pkg_hy), .pkg_no_rooms(wv_pkg_no_rooms),
+      .pk_hold(wv_pk_hold)
   );
 
   wire wv_valid;
@@ -1259,9 +1355,11 @@ module core_top (
   wv_comp wv (
       .clk(clk_wv_42_95), .ce(wv_ce), .wclk(clk_ppu_21_47), .fb_clk(clk_ppu_21_47),
       .vx(wv_vx_o), .vy(wv_vy_o), .cx(wv_cx_o), .cy(wv_cy_o),
-      .hx(wv_mt ? WV_MT_HUD_X : 16'sd0), .hy(wv_mt ? WV_MT_HUD_Y : WV_HUD_Y), .hud_on(wv_map_on), .show_all(~wv_map_on),
+      .hx(wv_pkg_on ? wv_pkg_hx : wv_mt ? WV_MT_HUD_X : 16'sd0), .hy(wv_pkg_on ? wv_pkg_hy : wv_mt ? WV_MT_HUD_Y : WV_HUD_Y),
+      .hud_on(wv_map_on), .show_all(~wv_map_on),
       .chr_bank(wv_chr_bank),
-      .region(wv_map_on ? wv_region : 64'd0), .no_rooms(wv_map_on && wv_mt), .solid(wv_map_on && wv_solid), .col(wv_col),
+      .region(wv_map_on ? wv_region : 64'd0), .no_rooms(wv_map_on && (wv_pkg_on ? wv_pkg_no_rooms : wv_mt)),
+      .solid(wv_map_on && wv_solid), .col(wv_col),
       .tm_we(wv_tm_we), .tm_addr(wv_tm_addr), .tm_data(wv_tm_data),
       .chr_we(wv_chr_we), .chr_addr(wv_chr_addr), .chr_data(wv_chr_data),
       .fb_we(wv_fb_we), .fb_addr({wv_scanline[7:0], wv_fx[7:0]}), .fb_data({wv_hud_px, wv_tap[7] && !wv_hud_px, wv_tap[6:1]}),

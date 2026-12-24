@@ -2516,7 +2516,29 @@ wire [1023:0] me;
 
 always @* begin
 	me = 1024'd0;
-`ifdef WV_MMC1_ONLY
+`ifdef WV_MAPPER_SET
+	// PocketWIDE NES 3.0: the mappers this image is built with (a whitelist, so the rest are removed and the
+	// core fits beside the wide view). Each number shares its upstream module with the others in its group:
+	// mapper28 module: 0 NROM, 2 UxROM, 3 CNROM, 7 AxROM, 94, 180; MMC1: 1; MMC3 module: 4, 118 TxSROM,
+	// 119 TQROM, 206 Namco 108; MMC2: 9; MMC4: 10; mapper66 module: 66 GxROM.
+	case ({flags[18:17],flags[7:0]})
+		10'd0:   me[0]   = 1'b1;
+		10'd1:   me[1]   = 1'b1;
+		10'd2:   me[2]   = 1'b1;
+		10'd3:   me[3]   = 1'b1;
+		10'd4:   me[4]   = 1'b1;
+		10'd7:   me[7]   = 1'b1;
+		10'd9:   me[9]   = 1'b1;
+		10'd10:  me[10]  = 1'b1;
+		10'd66:  me[66]  = 1'b1;
+		10'd94:  me[94]  = 1'b1;
+		10'd118: me[118] = 1'b1;
+		10'd119: me[119] = 1'b1;
+		10'd180: me[180] = 1'b1;
+		10'd206: me[206] = 1'b1;
+		default: ;
+	endcase
+`elsif WV_MMC1_ONLY
 	// Fit-check trim: keep only mapper 1 (MMC1, Blaster Master). All other
 	// mapper and expansion-audio enables become constant 0 and are removed.
 	if ({flags[18:17],flags[7:0]} == 10'd1) me[1] = 1'b1;

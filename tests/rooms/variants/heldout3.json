@@ -1,0 +1,13 @@
+{
+ "title": "PWIDE ROOMS held-out level set 3",
+ "about": "Written after the second refreeze: a three-room shore, then a single-room grotto narrower than both views.",
+ "pads": [[60, 0], [185, 65], [60, 1], [40, 2], [20, 8], [20, 4], [725, 0]],
+ "areas": [
+  {"name": "SHORE", "kind": "meadow", "rooms": [
+   ["SHORE 1", [["pond", 0, 6], ["flag", 8], ["tree", 12]]],
+   ["SHORE 2", [["tower", 2], ["pyramid", 6, 3], ["clouds", [[12, 1]]]]],
+   ["SHORE 3", [["text", 2, 6, "GROTTO"], ["stars", [[6, 8]]], ["door", 14]]]]},
+  {"name": "GROTTO", "kind": "cavern", "rooms": [
+   ["GROTTO", [["crystals", [[3, 11], [6, 11], [9, 11]]], ["text", 3, 7, "BACK"], ["door", 14]]]]}
+ ]
+}

@@ -35,7 +35,18 @@
           "resume"
         ],
         "address": "0x50000000",
-        "size_maximum": "0x8000"
+        "size_maximum": "0x10000"
+      },
+      {
+        "name": "Game package",
+        "id": 13,
+        "required": false,
+        "parameters": "0xC",
+        "extensions": [
+          "pwp"
+        ],
+        "address": "0x60000000",
+        "size_maximum": "0x10000"
       }
     ]
   }

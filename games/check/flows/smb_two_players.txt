@@ -1,0 +1,32 @@
+60 pad 20
+64 pad 0
+80 pad 10
+90 pad 0
+301 skipy 40 240
+600 pad 41
+900 shot s2_m1
+1000 poke 766 2
+1000 poke 763 2
+1000 poke 767 2
+1010 pad 0
+1011 pad2 0
+1020 poke B5 2
+1350 shot s2_card
+1700 pad 41
+1700 pad2 41
+1900 shot s2_l1
+2000 pad 0
+2000 pad2 0
+2010 poke 7F8 0
+2010 poke 7F9 0
+2010 poke 7FA 1
+2500 pad 41
+2500 pad2 41
+2900 shot s2_m2
+2950 poke 75A 0
+2960 poke B5 2
+3500 pad 41
+3500 pad2 41
+3900 shot s2_l2
+4000 poke 75A 0
+4010 poke B5 2

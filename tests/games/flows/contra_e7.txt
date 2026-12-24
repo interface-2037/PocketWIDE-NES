@@ -1,0 +1,14 @@
+60 pad 10
+64 pad 0
+120 pad 10
+124 pad 0
+200 pad 10
+204 pad 0
+260 hold 30 7
+500 pad 10
+510 pad 0
+520 free 30
+560 hold AE FF
+560 hold B0 FF
+560 hold 32 5
+900 poke 3B 1

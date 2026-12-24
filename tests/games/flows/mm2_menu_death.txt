@@ -1,0 +1,23 @@
+300 pad 10
+310 pad 0
+420 pad 10
+430 pad 0
+540 pad 10
+550 pad 0
+700 pad 10
+710 pad 0
+900 pad 8
+906 pad 0
+960 pad 10
+970 pad 0
+1640 pad 1
+1730 pad 0
+1740 pad 10
+1744 pad 0
+1860 pad 1
+1864 pad 0
+1900 pad 10
+1904 pad 0
+2010 pad 1
+2400 poke 6C0 0
+2410 poke 2C 0

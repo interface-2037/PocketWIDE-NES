@@ -1,0 +1,21 @@
+60 pad 10
+64 pad 0
+120 pad 10
+124 pad 0
+200 pad 10
+204 pad 0
+500 pad 10
+510 pad 0
+560 auto 1
+560 hold AE FF
+560 hold B0 FF
+560 hold 32 5
+900 save 0
+1000 shot f_c_a
+1400 poke 3B 1
+1900 shot f_c_b
+2600 shot f_c_c
+3400 load 0
+3405 shot f_c_d
+3500 shot f_c_e
+4000 save 1

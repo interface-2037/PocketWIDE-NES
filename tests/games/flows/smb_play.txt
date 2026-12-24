@@ -1,0 +1,14 @@
+60 pad 10
+70 pad 0
+300 pad 0
+301 skipy 40 240
+420 pad 41
+640 pad C1
+700 pad 41
+760 pad C1
+940 pad 0
+960 pad 10
+964 pad 0
+1040 pad 10
+1044 pad 0
+1110 pad 41

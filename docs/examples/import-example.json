@@ -1,0 +1,25 @@
+{
+  "schema": "pwnes-import/1",
+  "produced_by": "example written by hand for the synthetic test game",
+  "game": {"title": "PWTEST-VSCROLL (synthetic)", "region": "none", "revision": "1"},
+  "ram": {
+    "area": "0x40",
+    "camera_x": {"lo": "0x30", "hi": "0x31"},
+    "camera_y": {"fine": "0x32", "row": "0x33", "row_height": 240},
+    "player_x_lo": "0x50", "player_x_hi": "0x51", "player_y_lo": "0x52", "player_y_hi": "0x53",
+    "scroll": ["0x34", "0x35", "0x36"]
+  },
+  "map": {
+    "format": "rle-rows",
+    "prg_ranges": [{"prg_offset": "0x1000", "len": "0x3000", "what": "run-length tile rows after the PWTM tag"}],
+    "chr_banks_4k": [0, 1],
+    "rooms": false,
+    "width_tiles": 64, "height_tiles": 120
+  },
+  "screen": {"hud": {"x": 0, "y": 0, "lines": 0}, "split_scroll": false},
+  "evidence": [
+    {"fact": "ram.camera_x", "how": "RAM watch while walking right: 16-bit pixel counter", "confidence": "verified"},
+    {"fact": "ram.camera_y", "how": "watch while climbing: fine 0-239 then row increments", "confidence": "verified"},
+    {"fact": "map.prg_ranges", "how": "level loader reads PRG 0x1000 onward (trace)", "confidence": "observed"}
+  ]
+}

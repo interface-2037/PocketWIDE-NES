@@ -1,0 +1,34 @@
+{
+ "schema": "pwnes-facts/1",
+ "produced_by": "written from the PWIDE DEMO's own source (tests/demo), the way a port supervisor would export facts",
+ "game": {"title": "PWIDE DEMO (original test program)", "region": "none", "revision": "1"},
+ "rom": {"sha256": "abec9430ec43b4845dedd5c64618b52072cd8bb39f97f43c77119d3addfe0f72", "mapper": 0,
+         "prg_bytes": 32768, "chr_bytes": 8192, "board": "NROM-256, vertical mirroring"},
+ "ram": {
+  "area": "0x40",
+  "camera_x": {"lo": "0x30", "hi": "0x31"},
+  "camera_y": {"fine": "0x32", "row": "0x33", "row_height": 240},
+  "player0": "0x50", "player1": "0x51", "player2": "0x52", "player3": "0x53"
+ },
+ "map": {
+  "format": "tilemap",
+  "levels": [{"area": "any", "prg_offset": "0x4006", "width_tiles": 128, "height_tiles": 30}],
+  "tilemap": {"order": "columns", "line_bytes": 30},
+  "palette": {"mode": "bands", "bands": [[8, 0], [16, 3], [20, 1], [30, 2]]},
+  "chr": {"source": "rom", "base_bank_4k": 0}
+ },
+ "view": {
+  "vertical": "centre",
+  "outside": {"rows": 40, "above": {"tile": 0, "palette": 0}, "below": {"tile": 9, "palette": 2},
+              "beside": {"tile": 0, "palette": 0}},
+  "banner": {"row": -5, "every": 20, "palette": 3, "cells": [18, null, "PACKAGE LOADED", null, 18]}
+ },
+ "evidence": [
+  {"fact": "rom.identity", "how": "pwnes scan of the built ROM", "confidence": "verified", "source": "tests/demo/build_demo.py"},
+  {"fact": "ram.camera_x", "how": "demo.s: CAMLO $30 / CAMHI $31, written each frame and sent to $2005", "confidence": "verified", "source": "demo.s"},
+  {"fact": "ram.camera_y", "how": "demo.s: CAMYF $32 / CAMYR $33, always 0 (one screen tall)", "confidence": "verified", "source": "demo.s"},
+  {"fact": "map.format", "how": "build_demo.py writes 'PWDM', 128, 30, then 30 tile bytes per column", "confidence": "verified", "source": "build_demo.py"},
+  {"fact": "map.levels", "how": "the map blob sits at PRG $C000 (PRG offset 0x4000); tiles start 6 bytes in", "confidence": "verified", "source": "build_demo.py"},
+  {"fact": "map.palette", "how": "attribute bands written by demo.s init (attrband table)", "confidence": "verified", "source": "demo.s"}
+ ]
+}

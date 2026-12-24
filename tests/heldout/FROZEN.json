@@ -1,0 +1,36 @@
+{
+ "frozen_at": "1ae93a34cf302b74e5d55af6b419b8c5aeeaae23",
+ "previous_freezes": [
+  "7252e3bba502544eece1da2c0c051a6e9c10b523",
+  "2399c7c02eb085e4edb3d802d085b62d22663a9f",
+  "2072a9cfee2797586f1b1713f326ec4487fb819f"
+ ],
+ "beta2_core": "d5011b5 (FPGA and firmware unchanged since: no RTL or firmware diff on v3-universal)",
+ "rule": "a held-out case adds only ROM source, facts, expected results and tests; these files must not change",
+ "files": {
+  "tools/pwnes/__init__.py": "af52a180d9e80249747f5e816ed2e55a61aaa75526694e6a03ed8b3181a69408",
+  "tools/pwnes/__main__.py": "f35124e530c67e144b61bdfca212301084982fc1408a2315f382617faa6e920f",
+  "tools/pwnes/cli.py": "e19dbccdbbdd53d5535e05f13c0f0ab9ba42fef870945b1407ef2dbf73d892b7",
+  "tools/pwnes/coverage.py": "442212248f25702b7833cb398818a86c6cb419d6a12813da6c53e64e41decb3f",
+  "tools/pwnes/decoder.py": "cbf46f41b1d1951f0cb6343ab3d92d553dea6c0ba3a3315f21d4fd0ebc768fbb",
+  "tools/pwnes/importer.py": "7c1c411a98acf0a18600b2abf5073f188be093aa1b2d08acc3b8fa50e7d9901d",
+  "tools/pwnes/make.py": "e85a456d47085caea68b400eef3ca9b9527a7e299743ea9cb1335034d53e5e14",
+  "tools/pwnes/nes.py": "81785a7311a8bca5555da1ddc4b30e2a03022bfd998f8aa4a7e688a1fc216b9d",
+  "tools/pwnes/package.py": "148338a399e88ff22d598f529b81791a0f793ed8a96b94bef87bc3e4426b377b",
+  "sdk/decoders/pwdec.c": "f110b46eeacf3cb9422e551fd3096a15823b2df8216d51eeeb0ac1d5bdf72572",
+  "sdk/decoders/pwdec.h": "eb1fc5eaa4f84abde098ef9bcdd7d9fbeeed8f3df4d7d4f8754e2880c7a097cb",
+  "sdk/decoders/pwdec.ld": "98bb9b0594ab95d159afa5b70c1538b215eb44296eef82c9637d6d31731d1291",
+  "sdk/decoders/build.sh": "e0264e74ebf85d24ceab586b9f9538a338d604be445701a7d7fa2531ea4fe8d8",
+  "sdk/decoders/pwdec.bin": "186c95c3cf0970936619ff5e7a20489442a795472b6050dff24c6345dd5da1f2",
+  "sdk/crt0.S": "86eca694e7011479a2d81c46043fecd68550e2e60443187d4aadcd449c2e0b8a",
+  "src/fw/fw_hw.h": "0279fa6814c46faedb3b88e92bd6ea1765d737a2d3d83d99b96281e7e9843dac",
+  "tests/rooms/rooms.s": "a3f03a974918b42e80bf2ac96c8490526a88846139fd315a6df33486996068c0",
+  "tests/rooms/build_rooms.py": "a78c9943181970732404fb80e2e914f1118316da73a5dea5d13c136217f94c68",
+  "tests/rooms/check_rooms.py": "afebf2a76e9cdf8f68f9e75da10c94fff042da9a5fc1e6ad62d0401454ff26f8",
+  "tests/rooms/make_rooms.sh": "681fdc4c6ef14fd0e6e17277220a632671b1bdd6b23eba58b3daa8546b983f4f",
+  "tests/demo/tb_t65.vhd": "2f543113c6e851868193090b2d590905fc17a25babbbd57abdf89229932ff4e1",
+  "tests/demo/trace2bin.py": "e66065d71c2b878bec43109f17f65204bc1beff494e5ea86d29cbc033b1ba0ee",
+  "tests/demo/asm6502.py": "e8964a5b6af40308f2cf2760edf878e2bcf9731428c01b8cc2679fd36e6ae1e8",
+  "tests/demo/build_demo.py": "70dd54ca27a534bc09047ecaae94e543ac0b4bf9b84884be0100c893565d2a83"
+ }
+}

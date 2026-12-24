@@ -70,3 +70,12 @@ cr_ie_info.json
 # ROMS Checklist
 !checklist.sha1
 !checklist.md5
+# Python and package build outputs
+__pycache__/
+*.pyc
+dist/
+tests/bench/work/
+*.pwp
+
+# host tool test fixture (invented sample data, no ROM data)
+!tests/host/sample-nes20db.xml

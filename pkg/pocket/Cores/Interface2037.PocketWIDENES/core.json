@@ -6,11 +6,11 @@
         "pocketwide_nes"
       ],
       "shortname": "PocketWIDENES",
-      "description": "PocketWIDE NES: Blaster Master + Metroid in 16:9 (agg23 NES)",
+      "description": "PocketWIDE NES: 16:9 wide view, game packages (agg23 NES)",
       "author": "Interface2037",
       "url": "https://github.com/interface-2037/PocketWIDE-NES",
-      "version": "2.0.0",
-      "date_release": "2026-12-16"
+      "version": "3.0.0",
+      "date_release": "2026-12-24"
     },
     "framework": {
       "target_product": "Analogue Pocket",

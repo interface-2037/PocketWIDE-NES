@@ -1,0 +1,37 @@
+// cv2check rom pkg fw set(0-5) map [frames] : Castlevania II, one map walked by force: the place is put in RAM as the game sets it up
+// ($D15B, $D187), then the camera ($53/$54, $56/$57) is moved 1 pixel a frame, along the top, down, back, ... HH handheld, SHOTS="f,f",
+// LOWY=n: the map is entered with the camera n lines too low, as after the upper way out of a tall wood (TOP counts the map's first two rows then),
+// TRUTH=1 margin cells (truth.inc), LAG=n slow frames, SL=save,load, FREE=1 no force: SCRIPT="f:pad,..." buttons, TRACE=1 state changes.
+#include "chk.h"
+struct Snap{NesState s;u8 r[12],sl[12];u32 col[16];}; static Snap S;
+static struct CK:Chk{ int set,map; bool force=true,go=false,fin=false,cov=false;int mxx=0,mxy=0;bool hold=!getenv("DIE"); long started=-1,lagn=0,lagw=0; int lagev=getenv("LAG")?atoi(getenv("LAG")):0; u32 rs=12345; int W=1,H=1; long t=0; int leg=0,lx=0,sv=-1; int bk=0; int lowy=getenv("LOWY")?atoi(getenv("LOWY")):0; long topn=0,topbad=0,topblank=0; u32 rnd(){rs=rs*1664525+1013904223;return rs>>8;}
+  int hd(int a){ return a>=0xC000?n.c->prg[0x1C000+(a&0x3FFF)]:n.c->prg[0x8000+(a&0x3FFF)]; }
+  void exec(u16 pc)override{ auto&r=n.ram; if(force&&started<0){ if(pc==0xD15B){poke(0x30,set);poke(0x50,0);poke(0x51,0);} if(pc==0xD187){poke(0x93,map);if(lowy){poke(0x56,lowy);poke(0x57,0);}} }
+    if(pc==0xC087&&go&&hold){poke(0x80,48);poke(0x324,0x70);if(t>=0){int px=getenv("PX")?strtol(getenv("PX"),0,16):(leg&2)?0x7f:0x81;if(px)poke(0x348,px);}}
+    // the walk: the game's own camera routines (bank 3: down/up from $8308, across from $838E) are given a direction and a speed of 1, so that
+    // they move the camera, stop it at the map's edges and load the new rows and columns as in play
+    if(go&&n.m_prg==3){ int x=r[0x53]|r[0x54]<<8,y=r[0x57]*224+r[0x56],mx=(W-1)*256,my=(H-1)*224;
+      if(pc==0x838E){ sv=r[0x3D8]; if(leg&1)poke(0x67,0); else { bool rt=!(leg&2); if(rt?x<mx:x>0){poke(0x67,rt?1:2);poke(0x6C,0);poke(0x6D,rt?1:0xFF);poke(0x3D8,7);} else {poke(0x67,0);leg++;lx=y<my?std::min(168,my-y):0;} } }
+      if(pc==0x842F&&sv>=0){poke(0x3D8,sv);sv=-1;}
+      if(pc==0x8308){ poke(0x68,0); if(leg&1){ if(y<my&&lx>0){lx--;poke(0x68,2);poke(0x36C,1);poke(0x37E,0);} else if(y>=my&&lx<=0)fin=true; else leg++; } } }
+    if(pc==0xC08D&&lagev&&started>0&&rnd()%lagev==0)while(!n.nmi_pend)n.tick(20); if(pc==0xC097){lagn++;if(vshow)lagw++;} }
+  // one screen high and the camera too low: the map's first two rows in the tile map, against the ROM's map
+  void toprows(){ auto&r=n.ram; int y=r[0x57]*224+r[0x56]-13,h=r[0x70]|r[0x71]<<8,w=hd(h); if(!vshow||hd(h+1)!=1||y<=0||y>=224)return; auto b4=[&](int a){return (int)n.c->prg[0x10000+(a&0x3FFF)];};
+    int e=0xF7D1+4*r[0x30],b=hd(e)|hd(e+1)<<8,til=b+b4(b); topn++; bool bad=false,bl=false;
+    for(int c=0;c<w*32;c++){ int sp=h+2+2*(c>>5),q=hd((hd(sp)|hd(sp+1)<<8)+((c&31)>>2)),pal=b4(b+1+q)>>(c&2)&3; for(int k=0;k<2;k++){ int t=pal<<8|b4(til+q*16+k*4+(c&3)),g=tmap[(72+k)<<8|(c&255)]&0x3FF; if(g!=t){bad=true;if(!g)bl=true;} } }
+    topbad+=bad; topblank+=bl; }
+} K;
+int main(int c,char**v){ K.load(v[1],strcmp(v[2],"-")?v[2]:0,v[3],!getenv("HH")); K.set=atoi(v[4]);K.map=atoi(v[5]); long F=c>6?atol(v[6]):100000; bool fr=getenv("FREE"); if(fr)K.force=false; char tg[60];snprintf(tg,60,"c2_%d_%d%s",K.set,K.map,getenv("HH")?"h":"");K.tag=tg; auto&r=K.n.ram; K.tcam=[]{return (long)(K.n.ram[0x57]<<12|K.n.ram[0x54]<<8|K.n.ram[0x53]);};
+  K.limits=[](int*q){if(K.W<1||K.H<1)return false;q[0]=0;q[1]=K.W*256;q[2]=72*8;q[3]=72*8+K.H*224;return true;}; K.skip=[](int,int q){return q<(K.H>1||K.n.ram[0x57]*224+K.n.ram[0x56]>13?16:8)||(q>=(K.H>1?217:237)&&!getenv("EDGE"));}; // the NES's own leftovers at the bottom of maps that move up and down
+  std::map<long,int> sh; if(getenv("SHOTS"))for(char*q=strtok(strdup(getenv("SHOTS")),",");q;q=strtok(0,","))sh[atol(q)]=1; std::multimap<long,std::string> ev; if(getenv("SCRIPT"))for(char*q=strtok(strdup(getenv("SCRIPT")),",");q;q=strtok(0,",")){char*p=strchr(q,':');ev.insert({atol(q),p+1});}
+  long t0=-1,wide=0,play=0; int ls=-1; bool was=false; int tail=0; long outcam=0; K.render=false; static const int P[][2]={{300,0x10},{340,0},{420,0x10},{430,0},{680,0x10},{690,0}};
+  while(K.n.frame<9000&&(t0<0||K.n.frame<t0+F)){ long f=K.n.frame; bool pl=r[0x18]==5&&!r[0x21]&&r[0x2C]>=3; for(auto&p:P)if(p[0]==f)K.n.joy[0]=p[1];
+    if(pl&&t0<0){t0=f;K.render=true;K.started=f;K.epoch++;int h=r[0x70]|r[0x71]<<8;K.W=K.hd(h);K.H=K.hd(h+1);K.ownskip=K.H>1?1:0;K.ownbot=K.H>1?217:237;if(K.force&&!getenv("RAND"))K.go=true;}
+    if(t0>=0){ long t=f-t0; if(sh.count(t)){char p[200];snprintf(p,200,"/root/w/tmp/%s_%05ld.ppm",tg,t);K.wantshot=p;} auto q=ev.equal_range(t); for(auto i=q.first;i!=q.second;++i){unsigned a,b;if(sscanf(i->second.c_str(),"P%x=%x",&a,&b)==2)K.poke(a,b);else K.n.joy[0]=strtol(i->second.c_str(),0,16);}
+      if(getenv("SL")){long a,b;sscanf(getenv("SL"),"%ld,%ld",&a,&b); if(t==a){S.s=K.n;memcpy(S.r,K.F.r,12);memcpy(S.sl,K.F.s,12);memcpy(S.col,K.F.col,64);} if(t==b){long fr=K.n.frame;u64 cy=K.n.cyc;(NesState&)K.n=S.s;K.n.frame=fr;K.n.cyc=cy;memcpy(K.F.r,S.r,12);memcpy(K.F.s,S.sl,12);memcpy(K.F.col,S.col,64);K.F.loads++;printf(" loaded\n");}} }
+    if(getenv("RAND")&&t0>=0){ static u32 q=atoi(getenv("RAND"))*7919+K.set*131+K.map; if((f-t0)%13==0){q=q*1664525+1013904223;u32 b=q>>9;int p=0;p|=(b&7)<5?((b>>3&3)?1:2):0;if((b>>5&3)==0)p|=0x80;if((b>>7&3)==0)p|=0x40;if((b>>9&7)==0)p|=8;if((b>>12&7)==0)p|=4;if((b>>15&31)==0)p|=0x10;if((b>>15&31)==1)p|=0x20;K.n.joy[0]=p;} if(!getenv("DIE")&&r[0x80]<20)K.poke(0x80,48); }
+    K.frame(); K.toprows(); int s=r[0x18]<<24|r[0x2C]<<16|r[0x30]<<8|(r[0x50]<<4^r[0x51]); if(getenv("TRACE")&&(s!=ls||K.vshow!=was))printf(" f%ld (t%ld) state %02X.%02X place %02X/%02X/%02X head %02X%02X cam %02X%02X,%02X%02X blank %d %s bad %ld\n",K.n.frame,t0<0?-1:K.n.frame-t0,r[0x18],r[0x2C],r[0x30],r[0x50],r[0x51],r[0x71],r[0x70],r[0x54],r[0x53],r[0x57],r[0x56],r[0x21],K.vshow?"WIDE":"normal",K.badA); static int lh=-1; int hh=r[0x70]|r[0x71]<<8; if(ls>=0&&((s^ls)&0xFFFF)||hh!=lh)K.epoch++; lh=hh; ls=s;was=K.vshow;
+    if(K.go&&pl){int x=r[0x53]|r[0x54]<<8,y=r[0x57]*224+r[0x56];if(x>K.mxx&&x<2048)K.mxx=x;if(y>K.mxy&&y<2048)K.mxy=y;}
+    if(pl){int h=r[0x70]|r[0x71]<<8;int nh=K.hd(h+1);if(!K.go&&nh>0&&nh<5){K.H=nh;K.W=K.hd(h);K.ownskip=nh>1?1:0;K.ownbot=nh>1?217:237;} int cx=r[0x53]|r[0x54]<<8,cy=r[0x57]*224+r[0x56]; K.checking=cx<=(K.W-1)*256&&cy<=(K.H-1)*224+(K.H==1?39:0); if(!K.checking)outcam++;} // a forced start can leave the game with a camera outside a one-screen room; play leaves it at most 39 lines too low
+    if(pl){play++;wide+=K.vshow;} if(K.fin&&++tail>40)break; }
+  printf("%s%s: %dx%d play %ld wide %ld, end camera %02X%02X,%02X%02X, compared %ld, wrong frames %ld (%ld px), palette skipped %ld, cut %ld, missed commits %ld, slow %ld (%ld wide), camera outside %ld, end state %02X place %02X/%02X/%02X\n",tg,K.go&&(K.mxx<(K.W-1)*256||K.mxy<(K.H-1)*224)?" NOT ALL REACHED":"",K.W,K.H,play,wide,r[0x54],r[0x53],r[0x57],r[0x56],K.framesA,K.badA,K.badpx,K.palframes,K.cut,K.misscommit,K.lagn,K.lagw,outcam,r[0x18],r[0x30],r[0x50],r[0x51]); if(K.topn)printf("TOP one screen high, camera too low: %ld frames, first two rows other than the map in %ld, black in %ld\n",K.topn,K.topbad,K.topblank); printf("OUTSIDE frames with something drawn past the map %ld (%ld px) of %ld px\n",K.outframes,K.outpx,K.outseen); K.truthreport(); }

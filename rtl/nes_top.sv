@@ -5,6 +5,10 @@ module nes_top (
     output wire ss_lite,          // this cart saves a short state (nes.v)
     output wire ss_noram,         // ... without cart RAM: Blaster Master, whose board has none
     output wire ss_mt,            // Metroid's short state: its 8 KB of CHR RAM and 8 KB of cart RAM
+    output wire ss_short3,        // 3.0: another cart whose board fits Metroid's layout (nes.v)
+    output wire [63:0] game_trail,   // 3.0.1: what another game's resume file carries after its state (rom_fp.sv)
+    output wire [31:0] game_fp128,   // the beta 2 fingerprint: the first 128 KB of PRG
+    output wire game_legacy_ok,      // ... which covered all the PRG (128 KB or less): a beta 2 file may resume
     output wire [1:0] wv_game,    // wide view: the game, by its PRG fingerprint: 1 Blaster Master, 2 Metroid, 0 another
     output wire wv_ssbusy,        // wide view: a save or load is running (the screen stays black)
     input clk_74a,
@@ -112,21 +116,30 @@ module nes_top (
     output wire ss_busy,
     output wire ss_loaded,   // one pulse when a state load finished (none when the state was refused)
 
-    // Auto-resume (2.0.0-beta4). The game's resume file (data slot 12) lives in SDRAM at 0x1F00000, 32 KB,
+    // Auto-resume (2.0.0-beta4). The game's resume file (data slot 12) lives in SDRAM at 0x1F00000, 64 KB (3.0),
     // in the same format as a save state: file byte 8i+j is byte j (bits 8j+7:8j) of state word i.
     // The Pocket reads and writes the file through rb_* (like the save file through sd_buff_*);
     // save_state_controller reads and writes one 64-bit word at a time through rs_* (req and done toggle).
     input wire rb_wr,
     input wire rb_rd,
-    input wire [14:0] rb_addr,
+    input wire [15:0] rb_addr,
     input wire [7:0] rb_dout,
     output wire [7:0] rb_din,
     input wire rs_req,
     input wire rs_we,
-    input wire [11:0] rs_idx,
+    input wire [12:0] rs_idx,
     input wire [63:0] rs_wdata,
     output wire [63:0] rs_rdata,
     output wire rs_done,
+    // 3.0: the wide view's DMA reads and the game package (resume_port.sv)
+    input wire dm_req,
+    input wire dm_block,          // candidate: the Pocket is reading data slots back (core_top)
+    input wire [21:0] dm_addr,
+    output wire [63:0] dm_rdata,
+    output wire dm_done,
+    input wire pk_wr,
+    input wire [15:0] pk_addr,
+    input wire [7:0] pk_dout,
     input wire resume_hold,  // keep the NES paused: a resume is waiting to load
     output wire nes_run,     // the NES is out of reset
 
@@ -247,6 +260,7 @@ module nes_top (
       .ss_lite       (ss_lite),
       .ss_noram      (ss_noram),
       .ss_mt         (ss_mt),
+      .ss_short3     (ss_short3),
       .emphasis      (emphasis),
       .cycle         (cycle),
       .scanline      (scanline),
@@ -552,38 +566,13 @@ module nes_top (
   assign wv_ssbusy = ss_busy;
   assign ss_loaded = state_loaded;
 
-  // Blaster Master (USA) by its 128 KB of PRG: rotate-left-5-xor over the bytes in order (0x0900E316). Its board
-  // (MMC1, no PRG RAM) has no cart RAM and the game never writes $6000-$7FFF, so its save states leave cart RAM out.
-  // The loader writes the 16 header bytes at 0-15 first, then PRG from 0: a write to 0 starts over.
-  reg [31:0] bm_h = 32'd0;
-  reg [17:0] bm_n = 18'd0;
-  reg [24:0] bm_last = 25'd0;
-  reg bm_more = 1'b0;      // PRG past 128 KB
-  reg is_bm = 1'b0;
-  reg is_mt = 1'b0;        // Metroid (USA): same rule, 0xD3125CBF; its board (MMC1, 8 KB CHR RAM, 8 KB PRG RAM)
-  always @(posedge clk_ppu_21_47) begin
-    if (loader_write && loader_addr < 25'h20000) begin
-      bm_last <= loader_addr;
-      if (loader_addr == 25'd0) begin
-        bm_h <= {24'd0, loader_write_data};
-        bm_n <= 18'd1;
-        bm_more <= 1'b0;
-      end else if (loader_addr == bm_last + 1'd1) begin
-        bm_h <= {bm_h[26:0], bm_h[31:27]} ^ {24'd0, loader_write_data};
-        bm_n <= bm_n + 1'd1;
-      end
-    end
-    if (loader_write && loader_addr >= 25'h20000 && loader_addr < 25'h200000) bm_more <= 1'b1;
-    if (downloading) begin
-      is_bm <= 1'b0;
-      is_mt <= 1'b0;
-    end else if (loader_done) begin
-      is_bm <= bm_h == 32'h0900E316 && bm_n == 18'h20000 && !bm_more &&
-               loader_flags[7:0] == 8'd1 && !loader_flags[15] && !loader_flags[25];
-      is_mt <= bm_h == 32'hD3125CBF && bm_n == 18'h20000 && !bm_more &&
-               loader_flags[7:0] == 8'd1 && loader_flags[15];
-    end
-  end
+  // The ROM's fingerprints (rom_fp.sv): Blaster Master and Metroid by their 128 KB of PRG, as before; the trailer that
+  // marks another game's resume file as this ROM's (3.0.1: all the PRG and its size)
+  wire is_bm, is_mt;
+  rom_fp fp (
+      .clk(clk_ppu_21_47), .downloading(downloading), .loader_write(loader_write), .loader_addr(loader_addr),
+      .loader_write_data(loader_write_data), .loader_done(loader_done), .loader_flags(loader_flags),
+      .is_bm(is_bm), .is_mt(is_mt), .fp128(game_fp128), .legacy_ok(game_legacy_ok), .trail(game_trail));
   assign ss_noram = is_bm && ss_lite;
   assign ss_mt = is_mt;
   assign wv_game = is_bm ? 2'd1 : is_mt ? 2'd2 : 2'd0;
@@ -687,6 +676,8 @@ module nes_top (
       .ss_sdram_addr(Savestate_SDRAMAddr), .ss_sdram_rd(Savestate_SDRAMRdEn), .ss_sdram_wr(Savestate_SDRAMWrEn),
       .ss_sdram_din(Savestate_SDRAMWriteData),
       .rb_wr(rb_wr), .rb_rd(rb_rd), .rb_addr(rb_addr), .rb_dout(rb_dout),
+      .dm_req(dm_req), .dm_block(dm_block), .dm_addr(dm_addr), .dm_rdata(dm_rdata), .dm_done(dm_done),
+      .pk_wr(pk_wr), .pk_addr(pk_addr), .pk_dout(pk_dout),
       .save_addr(save_addr), .sd_buff_wr(sd_buff_wr), .sd_buff_rd(sd_buff_rd), .sd_buff_dout(sd_buff_dout),
       .clearing_ram(clearing_ram),
       .save_busy(save_busy), .save_dout(save_dout),

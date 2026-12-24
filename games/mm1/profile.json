@@ -1,0 +1,83 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "Mega Man (World) (Mega Man Legacy Collection)",
+  "identity": {
+    "mapper": 2,
+    "submapper": 0,
+    "prg_bytes": 131072,
+    "chr_bytes": 0,
+    "sha256": [
+      "c02071d4cce7ff097b6d2477dc8e084a4c56f312f15636a0b9410cdeb7235748"
+    ]
+  },
+  "package": {
+    "code": {
+      "load": "0x8000",
+      "entry": "0x8000",
+      "max": "0x2800",
+      "bss": "0xA800",
+      "stack": "0xBFF0",
+      "sources": [
+        "mm1.c"
+      ]
+    },
+    "wide_view": {
+      "capture": {
+        "area": "0x31",
+        "cam_x_lo": "0x1A",
+        "cam_x_hi": "0x1B",
+        "cam_y_lo": "0x1E",
+        "cam_y_hi": "0x26",
+        "player0": "0x1FE",
+        "player1": "0x1FF",
+        "player2": "0x47",
+        "player3": "0xB4",
+        "scroll0": "0x42"
+      },
+      "camera": {
+        "program": true
+      },
+      "chr": {
+        "ram": true
+      },
+      "no_room_grid": true,
+      "dma": [
+        {
+          "src": "0x0",
+          "dst": "0x0",
+          "len": "0xF00"
+        },
+        {
+          "src": "0x4000",
+          "dst": "0xf00",
+          "len": "0xF00"
+        },
+        {
+          "src": "0x8000",
+          "dst": "0x1e00",
+          "len": "0xF00"
+        },
+        {
+          "src": "0xc000",
+          "dst": "0x2d00",
+          "len": "0xF00"
+        },
+        {
+          "src": "0x10000",
+          "dst": "0x3c00",
+          "len": "0xF00"
+        },
+        {
+          "src": "0x14000",
+          "dst": "0x4b00",
+          "len": "0xF00"
+        },
+        {
+          "src": "0x1CE30",
+          "dst": "0x5A00",
+          "len": "0x28"
+        }
+      ]
+    }
+  }
+}

@@ -41,7 +41,7 @@ module save_state_controller #(
     input wire ss_busy,
     input wire ss_loaded,    // pulse: the core accepted and loaded the state
 
-    // Auto-resume (2.0.0-beta4). Blaster Master and Metroid only.
+    // Auto-resume (2.0.0-beta4). Blaster Master and Metroid; from 3.0 also other games whose state is short.
     // Snapshot: when the Pocket's menu opens (before Quit or a cartridge swap) and before every save the Pocket
     //   asks for (sleep, Memories), the state is also written to the resume buffer (nes_top, SDRAM), which the
     //   Pocket keeps on the SD card as the game's resume file when the core closes.
@@ -56,12 +56,23 @@ module save_state_controller #(
     input wire fresh,        // Start fresh (the core's reset from the menu)
     input wire auto_en,      // Auto-resume is on
     input wire [1:0] game,   // 1 Blaster Master, 2 Metroid, 0 another game
+    // 3.0: another game resumes too when its state is short: g0_lay is its layout (3 Metroid's on a CHR-RAM
+    // board, 1 lite; 0 none), g0_tr_idx the word after its state, where its file keeps the ROM's fingerprint
+    // g0_trail (game-0 states all carry the same game tag, so the trailer tells one game's file from another's).
+    // 3.0.1: g0_trail covers all the PRG and its size (rom_fp.sv). A beta 2 file ({"PWFP", the first 128 KB's
+    // fingerprint g0_fp128}) is still taken when g0_legacy_ok (PRG of 128 KB or less, all of it covered).
+    input wire [1:0] g0_lay,
+    input wire [63:0] g0_trail,
+    input wire [31:0] g0_fp128,
+    input wire g0_legacy_ok,
+    input wire [12:0] g0_tr_idx,
     output reg resume_hold = 0,
+    input wire pk_ready,     // candidate (clk_ppu_21_47): no package hold (wv_feed): a resume may start its wait
 
     // the resume buffer, one 64-bit word at a time (nes_top, clk_85_9; req and done toggle)
     output reg rs_req = 0,
     output reg rs_we = 0,
-    output reg [11:0] rs_idx = 0,
+    output reg [12:0] rs_idx = 0,
     output reg [63:0] rs_wdata = 0,
     input wire [63:0] rs_rdata,
     input wire rs_done
@@ -264,6 +275,8 @@ module save_state_controller #(
   localparam RES_READ = 44;
   localparam INV_WRITE = 45;      // Start fresh: mark the buffer empty
   localparam CHECK_READ = 46;     // at start-up: is the file that came in this game's state?
+  localparam TRAIL_WRITE = 47;    // 3.0, game 0: after a snapshot, the ROM's fingerprint after the state
+  localparam CHECK_TRAIL = 48;    // 3.0, game 0: the file's fingerprint
 
   reg [7:0] state = NONE;
 
@@ -298,14 +311,19 @@ module save_state_controller #(
   reg decided = 0;
   reg [25:0] dec_timer = 0;  // three seconds of the NES out of reset at most, should the Pocket never finish
   reg [23:0] res_timer = 0;
-  reg [11:0] op_idx = 0;
+  reg [12:0] op_idx = 0;
   wire op_active = state >= SNAP_WAIT_REQ;
   wire rs_back = rs_done_s != prev_rs_done;
-  wire game_ok = game != 2'd0;
-  // a resume file's header: tagged format 1, this game, this game's layout (Blaster Master 2, Metroid 3)
+  wire g0 = game == 2'd0;
+  wire game_ok = !g0 || g0_lay != 2'd0;
+  // a resume file's header: tagged format 1, this game, this game's layout (Blaster Master 2, Metroid 3,
+  // another game its own: g0_lay)
   wire [31:0] rs_hdr = rs_rdata[63:32];
   wire hdr_ok = rs_hdr[31:28] == 4'hA && rs_hdr[27:24] == 4'd1 && rs_hdr[21:20] == game &&
-                rs_hdr[23:22] == (game == 2'd2 ? 2'd3 : 2'd2) && game_ok;
+                rs_hdr[23:22] == (game == 2'd2 ? 2'd3 : game == 2'd1 ? 2'd2 : g0_lay) && game_ok;
+  localparam [31:0] TRAIL_TAG = 32'h50574650;  // "PWFP": beta 2's trailer
+  wire trail_ok = g0_trail[63:40] == 24'h505732 && (rs_rdata == g0_trail ||
+                  (g0_legacy_ok && rs_rdata == {TRAIL_TAG, g0_fp128}));
   // RES_DELAY (a parameter): half a second of the NES out of reset before the resume loads
 
   always @(posedge clk_ppu_21_47) begin
@@ -332,7 +350,7 @@ module save_state_controller #(
       if (rb_loaded_s && ~checked) begin
         check_req <= 1;  // decided once the file is read
         checked   <= 1;
-      end else if (~check_req && state != CHECK_READ) decided <= 1;  // no file came in: nothing to resume
+      end else if (~check_req && state != CHECK_READ && state != CHECK_TRAIL) decided <= 1;  // no file came in: nothing to resume
     end
     if (~decided && nes_run_s) begin
       if (dec_timer == 26'd64_431_000) decided <= 1;
@@ -353,7 +371,7 @@ module save_state_controller #(
     end
     if (~fifo_load_empty || (savestate_load_s && ~prev_savestate_load) || (savestate_start_s && ~prev_savestate_start))
       decided <= 1;
-    if (armed && nes_run_s && res_timer != RES_DELAY) res_timer <= res_timer + 1'd1;
+    if (armed && nes_run_s && pk_ready && res_timer != RES_DELAY) res_timer <= res_timer + 1'd1;   // candidate: after the package
     resume_hold <= armed || (~decided && game_ok);
 
     if (~fifo_load_empty && ~save_state_loading && ~op_active) begin
@@ -538,6 +556,13 @@ module save_state_controller #(
           rs_idx <= op_idx;
           rs_wdata <= ss_din;
           rs_req <= ~rs_req;
+        end else if (prev_ss_busy && ~ss_busy && g0) begin
+          // 3.0, game 0: the fingerprint after the state, then as below
+          state <= TRAIL_WRITE;
+          rs_we <= 1;
+          rs_idx <= g0_tr_idx;
+          rs_wdata <= g0_trail;
+          rs_req <= ~rs_req;
         end else if (prev_ss_busy && ~ss_busy) begin
           // snapshot done; the Pocket's own save next, if it asked for one
           if (apf_snap_then_save) begin
@@ -558,13 +583,42 @@ module save_state_controller #(
           ss_ack <= 1;
         end
       end
+      TRAIL_WRITE: begin
+        if (rs_back) begin
+          if (apf_snap_then_save) begin
+            apf_snap_then_save <= 0;
+            apf_start_req <= 0;
+            state <= SAVE_BUSY;
+            ss_save <= 1;
+          end else begin
+            state <= NONE;
+            savestate_start_busy <= 0;
+          end
+        end
+      end
       INV_WRITE: begin
         if (rs_back) state <= NONE;
       end
       CHECK_READ: begin
         if (rs_back) begin
+          if (hdr_ok && g0) begin
+            // 3.0, game 0: the header fits; is it this ROM's file?
+            state <= CHECK_TRAIL;
+            rs_we <= 0;
+            rs_idx <= g0_tr_idx;
+            rs_req <= ~rs_req;
+          end else begin
+            state <= NONE;
+            armed <= hdr_ok;
+            res_timer <= 0;
+            decided <= 1;
+          end
+        end
+      end
+      CHECK_TRAIL: begin
+        if (rs_back) begin
           state <= NONE;
-          armed <= hdr_ok;
+          armed <= trail_ok;
           res_timer <= 0;
           decided <= 1;
         end

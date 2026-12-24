@@ -1,0 +1,21 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "Contra (USA)",
+  "identity": {"mapper": 2, "submapper": 0, "prg_bytes": 131072, "chr_bytes": 0,
+               "sha256": ["d41e28b1a33b3b6768e7c39c9fdfb1fda4b49940542d14085911fabd399e1ca9"]},
+  "package": {
+    "code": {"load": "0x8000", "entry": "0x8000", "max": "0x2800", "bss": "0xA800", "stack": "0xBFF0", "sources": ["contra.c"]},
+    "wide_view": {
+      "capture": {"area": "0x30", "cam_x_lo": "0x65", "cam_x_hi": "0x64", "cam_y_lo": "0xFC", "cam_y_hi": "0x41",
+                  "player0": "0x18", "player1": "0x2C", "player2": "0x40", "scroll0": "0x71", "scroll1": "0x48"},
+      "camera": {"program": true},
+      "chr": {"ram": true},
+      "no_room_grid": true,
+      "dma": [
+        {"src": "0xC000", "dst": "0x0", "len": "0x4000"},
+        {"src": "0x8000", "dst": "0x4000", "len": "0x1800"},
+        {"src": "0xB300", "dst": "0x5800", "len": "0x200"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+ "schema": "pwnes-facts/1",
+ "produced_by": "written from make_synth.py (the synthetic test game's generator)",
+ "game": {"title": "PWTEST-VSCROLL (synthetic)", "region": "none", "revision": "1"},
+ "rom": {"sha256": "17ae6e62c19425cc183af12adc9edec2b53b496229899f7b7247319cc8b6a867", "mapper": 0,
+         "prg_bytes": 32768, "chr_bytes": 8192},
+ "ram": {"area": "0x40", "camera_x": {"lo": "0x30", "hi": "0x31"},
+         "camera_y": {"fine": "0x32", "row": "0x33", "row_height": 240},
+         "player0": "0x50", "player1": "0x51", "player2": "0x52", "player3": "0x53", "scroll": ["0x34", "0x35", "0x36"]},
+ "map": {"format": "rle-rows", "rle": {"skip": 6},
+         "levels": [{"area": "any", "prg_offset": "0x1000", "data_bytes": "0x2286", "width_tiles": 64, "height_tiles": 120}],
+         "chr": {"source": "rom", "base_bank_4k": 0}},
+ "view": {"banner": {"row": -3, "every": 32, "palette": 0, "cells": [1, 1, 1]}},
+ "evidence": [
+  {"fact": "rom.identity", "how": "pwnes scan", "confidence": "verified"},
+  {"fact": "ram.camera_x", "how": "make_synth.py RAM map (cam_x_lo/hi)", "confidence": "verified"},
+  {"fact": "ram.camera_y", "how": "make_synth.py: fine $32, row $33, rows of 240", "confidence": "verified"},
+  {"fact": "map.format", "how": "make_synth.py rle(): {count, tile, palette} rows ended by 0", "confidence": "verified"},
+  {"fact": "map.levels", "how": "make_synth.py MAP_OFF 0x1000, 'PWTM' tag + w + h, 0x2286 bytes", "confidence": "verified"}
+ ]
+}

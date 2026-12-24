@@ -1,0 +1,33 @@
+300 pad 10
+310 pad 0
+420 pad 10
+430 pad 0
+540 pad 10
+550 pad 0
+650 shot f_m_a0
+700 pad 10
+710 pad 0
+900 pad 8
+906 pad 0
+960 pad 10
+970 pad 0
+1200 shot f_m_a1
+1640 pad 1
+1700 shot f_m_a
+1730 pad 0
+1740 pad 10
+1744 pad 0
+1800 shot f_m_menu
+1860 pad 1
+1864 pad 0
+1900 pad 10
+1904 pad 0
+1990 shot f_m_b
+2000 save 0
+2010 pad 1
+2300 shot f_m_c
+2305 load 0
+2309 shot f_m_d
+2330 shot f_m_e
+2400 poke 6C0 0
+2410 poke 2C 0

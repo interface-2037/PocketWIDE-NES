@@ -21,6 +21,8 @@ static void publish(const struct fw_out *o)
 #define FW_PUBLISH(o) publish(o)
 #include "fw_core.c"
 #include "mt_core.h"
+#include "pwp.h"
+int pkg_try(void);
 
 /* Metroid: the snapshot registers hold Metroid's bytes (the hardware picks them by game) */
 void mt_hold(int vx, int vy)
@@ -66,6 +68,36 @@ int main(void)
         uint32_t game = HW_IO[IO_GAME];          /* 1 Blaster Master, 2 Metroid, 0 any other game: no wide view */
         if (game == 2)
             mt_prepare();
+        int settled = 0;
+        if (game == 0 && (HW_IO[IO_PKG] & PKG_HOLDS)) {
+            /* candidate: the core holds the game (paused, so no NES frames pass) until this program lets it go.
+             * Wait for the Pocket to finish this load's slots, try the package once, then let the game go: pkg_try
+             * lets it go itself after starting a package, and only returns if it didn't. If the hold times out
+             * first, look again the old way below. */
+            int r = PWP_NOTYET;
+            while ((HW_IO[IO_PKG] & PKG_HELD) && (HW_IO[IO_STATUS] & 8) && HW_IO[IO_GAME] == 0) {
+                r = pkg_try();
+                if (r != PWP_NOTYET)
+                    break;
+            }
+            HW_IO[IO_PKG_CTL] = PKG_CTL_GO;
+            settled = r != PWP_NOTYET;                  /* this load's verdict is final: no further looking */
+        }
+        if (game == 0 && !settled) {
+            /* 3.0: a package for this game? The Pocket may load it before or after the ROM, so look again
+             * every half second for about 10 s while the plain picture shows. pkg_try only returns if it
+             * didn't start one. */
+            for (int tries = 0; tries < 20; tries++) {
+                if (!(HW_IO[IO_STATUS] & 8) || HW_IO[IO_GAME] != 0)
+                    break;
+                int r = pkg_try();
+                if (r == PWP_NONE || r == PWP_FAULT || r == PWP_BADRANGE || r == PWP_BADVER)
+                    break;
+                uint32_t f0 = HW_IO[IO_FRAME];
+                while (HW_IO[IO_FRAME] - f0 < 30 && (HW_IO[IO_STATUS] & 8))
+                    ;
+            }
+        }
         uint32_t frame = HW_IO[IO_FRAME], loads = HW_IO[IO_LOADS];
         while (HW_IO[IO_STATUS] & 8) {
             /* a save-state load (or a wake from sleep) puts the game somewhere else: the hardware's copies

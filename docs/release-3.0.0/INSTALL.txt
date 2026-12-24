@@ -1,0 +1,44 @@
+PocketWIDE NES 3.0.0 by Interface 2037
+======================================
+
+No games are included. You need your own ROMs.
+
+1. Copy all the folders from this zip to the root of the Pocket's SD card, and merge them with the folders
+   already there. Never replace a folder: Replace would remove your own saves in the Saves folder.
+   On a Mac, hold Option while you drag, and choose Merge. If the Mac offers only Replace and Stop, choose
+   Stop, open that folder in the zip and on the card, and copy what's inside it instead. For Saves, that's
+   the .pwp files in Saves/pocketwide_nes/common.
+
+2. Put your ROMs in /Assets/pocketwide_nes/common on the card. Subfolders are fine.
+
+3. Game packages for six games come with the core. The core uses a package only when it has the same file name as
+   your ROM, with .pwp in place of .nes, in the same subfolder of /Saves/pocketwide_nes/common.
+   - If your ROMs have the usual names below and sit straight in /Assets/pocketwide_nes/common, you're done:
+     the zip's Saves folder already holds each package under that name.
+   - Otherwise run the setup in the PocketWIDE-NES-setup folder on the card. It finds your games and gives each
+     package your ROM's file name. It only reads and writes files on the card.
+       Windows:        double-click setup.bat
+       macOS, Linux:   python3 setup.py   (in that folder, or: python3 setup.py <the card's top folder>)
+   - By hand: copy the package from PocketWIDE-NES-setup/packages, rename it to your ROM's name ending in .pwp,
+     and put it in /Saves/pocketwide_nes/common, in the same subfolder as the ROM.
+   Blaster Master and Metroid need no package.
+
+4. Docked: set the display size to Integer.
+
+Each package works with one version of its game (usual name, then SHA-256 without the 16-byte header):
+  Super Mario Bros. (World)                        fcb6a0ef3a20c19b356005fbb21dc8009563b1cb5a9aaebc8e9386b4a8c5912e
+  Mega Man 2 (World) (Mega Man Legacy Collection)  42e2931d385266408496f9b50be980d63ea6daa17f9aa70ffc3e0e8b87624063
+  Contra (USA)                                     d41e28b1a33b3b6768e7c39c9fdfb1fda4b49940542d14085911fabd399e1ca9
+  Castlevania (USA)                                6d02738f2e95ec72506db759c2b9effbe84fcde3b9553b87e2d49bf555a83505
+  Castlevania II - Simon's Quest (USA)             f014d4746b2c16f27f87330827091d28720199b5d9d9f5f41cb1fd9f6d97e3f6
+  Mega Man (World) (Mega Man Legacy Collection)    c02071d4cce7ff097b6d2477dc8e084a4c56f312f15636a0b9410cdeb7235748
+With another version, or a package with another name, the game plays with the normal picture.
+
+If you installed the core with a tool that copies only the core, download this zip from the release page too and
+copy its Saves and PocketWIDE-NES-setup folders to the card.
+
+Upgrading from 2.0.0: nothing to do. Saves, save states and .resume files carry over.
+
+Start fresh (core settings) starts a game from the beginning. Untick Auto-resume to turn Swap & Resume off.
+
+https://github.com/interface-2037/PocketWIDE-NES

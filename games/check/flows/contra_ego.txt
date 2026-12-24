@@ -1,0 +1,18 @@
+60 pad 10
+64 pad 0
+120 pad 10
+124 pad 0
+200 pad 10
+204 pad 0
+260 hold 30 0
+500 pad 10
+510 pad 0
+520 free 30
+560 hold AE FF
+560 hold B0 FF
+560 poke 32 0
+800 poke 38 1
+800 poke 39 1
+830 shot ego_a
+900 shot ego_b
+1000 shot ego_c

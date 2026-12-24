@@ -1,0 +1,21 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "Super Mario Bros. (World)",
+  "identity": {"mapper": 0, "submapper": 0, "prg_bytes": 32768, "chr_bytes": 8192,
+               "sha256": ["fcb6a0ef3a20c19b356005fbb21dc8009563b1cb5a9aaebc8e9386b4a8c5912e"]},
+  "package": {
+    "code": {"load": "0x8000", "entry": "0x8000", "max": "0x2800", "bss": "0xA800", "stack": "0xBFF0", "sources": ["smb.c"]},
+    "wide_view": {
+      "capture": {"area": "0x750", "cam_x_lo": "0x71C", "cam_x_hi": "0x71A", "cam_y_lo": "0x725", "cam_y_hi": "0x75F",
+                  "player0": "0x770", "player1": "0x772", "player2": "0x774", "player3": "0x75D", "scroll0": "0x726", "scroll1": "0x74E", "scroll2": "0x74F"},
+      "camera": {"program": true},
+      "chr": {"base_bank": 0},
+      "no_room_grid": true,
+      "dma": [
+        {"src": "0x0", "dst": "0x0", "len": "0x8000"},
+        {"src": "0x201000", "dst": "0xB800", "len": "0x300"},
+        {"src": "0x201000", "dst": "0x1000", "len": "0x1000", "to": "chr"}
+      ]
+    }
+  }
+}

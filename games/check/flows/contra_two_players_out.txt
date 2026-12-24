@@ -1,0 +1,17 @@
+60 pad 10
+64 pad 0
+90 pad 20
+94 pad 0
+120 pad 10
+124 pad 0
+300 hold 33 0
+700 auto 1
+700 auto2 1
+1400 free 33
+1400 hold AE FF
+1400 hold B0 FF
+1900 shot p2_a
+2700 free AE
+2700 free B0
+2700 poke 32 0
+4000 shot p2_b

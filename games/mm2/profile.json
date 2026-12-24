@@ -1,0 +1,34 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "Mega Man 2 (USA)",
+  "identity": {"mapper": 1, "submapper": 0, "prg_bytes": 262144, "chr_bytes": 0,
+               "sha256": ["42e2931d385266408496f9b50be980d63ea6daa17f9aa70ffc3e0e8b87624063"]},
+  "package": {
+    "code": {"load": "0x8000", "entry": "0x8000", "max": "0x2800", "bss": "0xA800", "stack": "0xBFF0", "sources": ["mm2.c"]},
+    "wide_view": {
+      "capture": {"area": "0x2A", "cam_x_lo": "0x1F", "cam_x_hi": "0x20", "cam_y_lo": "0x22", "cam_y_hi": "0x37",
+                  "player0": "0x1FE", "player1": "0x1FF", "player2": "0xB1", "player3": "0xAE", "scroll0": "0xB9", "scroll1": "0xB6", "scroll2": "0xB8"},
+      "camera": {"program": true},
+      "chr": {"ram": true},
+      "no_room_grid": true,
+      "dma": [
+        {"src": "0x0", "dst": "0x0", "len": "0x1040"},
+        {"src": "0x4000", "dst": "0x1040", "len": "0xF80"},
+        {"src": "0x8000", "dst": "0x1FC0", "len": "0xF80"},
+        {"src": "0xC000", "dst": "0x2F40", "len": "0xF40"},
+        {"src": "0x10000", "dst": "0x3E80", "len": "0x1040"},
+        {"src": "0x14000", "dst": "0x4EC0", "len": "0xD80"},
+        {"src": "0x18000", "dst": "0x5C40", "len": "0xB00"},
+        {"src": "0x1C000", "dst": "0x6740", "len": "0xA80"},
+        {"src": "0x3400", "dst": "0x7200", "len": "0x20"},
+        {"src": "0x7400", "dst": "0x7220", "len": "0x20"},
+        {"src": "0xB400", "dst": "0x7240", "len": "0x20"},
+        {"src": "0xF400", "dst": "0x7260", "len": "0x20"},
+        {"src": "0x13400", "dst": "0x7280", "len": "0x20"},
+        {"src": "0x17400", "dst": "0x72A0", "len": "0x20"},
+        {"src": "0x1B400", "dst": "0x72C0", "len": "0x20"},
+        {"src": "0x1F400", "dst": "0x72E0", "len": "0x20"}
+      ]
+    }
+  }
+}

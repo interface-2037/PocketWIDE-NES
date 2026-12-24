@@ -1,0 +1,20 @@
+{
+ "title": "PWIDE ROOMS held-out level set",
+ "about": "Written after the generator and decoder froze at 7252e3b: a short ISLAND and a long MINES, new room designs, in the same engine (rooms.s).",
+ "pads": [[60, 0], [250, 65], [300, 65], [60, 2], [20, 8], [20, 4], [400, 0]],
+ "areas": [
+  {"name": "ISLAND", "kind": "meadow", "rooms": [
+   ["ISLAND 1", [["text", 2, 6, "HELD OUT"], ["flag", 3], ["pond", 8, 16], ["clouds", [[10, 1]]]]],
+   ["ISLAND 2", [["pond", 0, 5], ["tree", 8], ["pond", 11, 16]]],
+   ["ISLAND 3", [["pond", 0, 3], ["pyramid", 4, 4], ["pond", 12, 16]]],
+   ["ISLAND 4", [["pond", 0, 4], ["text", 5, 6, "MINES"], ["door", 14]]]]},
+  {"name": "MINES", "kind": "cavern", "rooms": [
+   ["MINES 1", [["crystals", [[3, 11], [7, 11]]], ["pillar", 13]]],
+   ["MINES 2", [["lake", 2, 7], ["pillar", 10]]],
+   ["MINES 3", [["crystals", [[1, 11], [2, 11], [3, 11], [4, 11], [5, 11]]]]],
+   ["MINES 4", [["pillar", 3], ["pillar", 6], ["pillar", 9], ["pillar", 12]]],
+   ["MINES 5", [["lake", 0, 16]]],
+   ["MINES 6", [["text", 4, 7, "ALMOST"], ["crystals", [[12, 11]]]]],
+   ["MINES 7", [["text", 3, 7, "TO ISLAND"], ["door", 14]]]]}
+ ]
+}

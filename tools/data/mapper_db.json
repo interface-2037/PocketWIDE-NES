@@ -1,0 +1,1456 @@
+{
+ "schema": "pwnes-mapper-db/1",
+ "source": "../rtl/upstream/cart.sv",
+ "mappers": [
+  {
+   "mapper": 0,
+   "name": "NROM",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 1,
+   "name": "MMC1 (SxROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 2,
+   "name": "UxROM",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 3,
+   "name": "CNROM",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 4,
+   "name": "MMC3 / MMC6 (TxROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 5,
+   "name": "MMC5 (ExROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 7,
+   "name": "AxROM",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 9,
+   "name": "MMC2 (PxROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 10,
+   "name": "MMC4 (FxROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 11,
+   "name": "Color Dreams",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 13,
+   "name": "CPROM",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 15,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 16,
+   "name": "Bandai FCG",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 18,
+   "name": "Jaleco SS88006",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 19,
+   "name": "Namco 129/163",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 20,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 21,
+   "name": "Konami VRC4",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 22,
+   "name": "Konami VRC2a",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 23,
+   "name": "Konami VRC2b/VRC4",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 24,
+   "name": "Konami VRC6a",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 25,
+   "name": "Konami VRC4/VRC2",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 26,
+   "name": "Konami VRC6b",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 27,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 28,
+   "name": "",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 30,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 31,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 32,
+   "name": "Irem G-101",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 33,
+   "name": "Taito TC0190",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 34,
+   "name": "BNROM / NINA-001",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 35,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 36,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 37,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 38,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 40,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 41,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 42,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 45,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 46,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 47,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 48,
+   "name": "Taito TC0690",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 52,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 64,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 65,
+   "name": "Irem H3001",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 66,
+   "name": "GxROM",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 67,
+   "name": "Sunsoft-3",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 68,
+   "name": "Sunsoft-4",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 69,
+   "name": "Sunsoft FME-7 / 5B",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 70,
+   "name": "Bandai 74161",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 71,
+   "name": "Camerica / Codemasters",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 72,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 73,
+   "name": "Konami VRC3",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 74,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 75,
+   "name": "Konami VRC1",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 76,
+   "name": "Namco 109",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 77,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 78,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 79,
+   "name": "NINA-03/06",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 80,
+   "name": "Taito X1-005",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 81,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 82,
+   "name": "Taito X1-017",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 83,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 85,
+   "name": "Konami VRC7",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 86,
+   "name": "Jaleco JF-13",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 87,
+   "name": "Jaleco/Konami CNROM-like",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 88,
+   "name": "Namco 118 variant",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 89,
+   "name": "Sunsoft-2 (Ikki)",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 90,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 91,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 92,
+   "name": "Jaleco JF-19",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 93,
+   "name": "Sunsoft-2",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 94,
+   "name": "UN1ROM",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 95,
+   "name": "Namco 118 (NAMCOT-3425)",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 97,
+   "name": "Irem TAM-S1",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 99,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 101,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 105,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 107,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 111,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 112,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 113,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 118,
+   "name": "TxSROM",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 119,
+   "name": "TQROM",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 132,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 133,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 136,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 137,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 138,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 139,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 140,
+   "name": "Jaleco JF-11/14",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 141,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 142,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 143,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 144,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 145,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 146,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 147,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 148,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 149,
+   "name": "",
+   "module": "mapper66",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 150,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 152,
+   "name": "Bandai 74161 1-screen",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 153,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 154,
+   "name": "Namco 118 (NAMCOT-3453)",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 155,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 156,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 158,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 159,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 162,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 163,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 164,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 165,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 171,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 172,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 173,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 180,
+   "name": "UNROM (Crazy Climber)",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 184,
+   "name": "Sunsoft-1",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 185,
+   "name": "CNROM with protection",
+   "module": "mapper28",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 189,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 190,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 191,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 192,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 194,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 195,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 196,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 200,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 205,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 206,
+   "name": "Namco 108 (DxROM)",
+   "module": "own",
+   "upstream": true,
+   "enabled": true,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 207,
+   "name": "Taito X1-005 alt",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 208,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 209,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 210,
+   "name": "Namco 175/340",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 211,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 212,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 218,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 225,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 227,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 228,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 232,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 234,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 243,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 246,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 255,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 268,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 413,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 487,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  },
+  {
+   "mapper": 547,
+   "name": "",
+   "module": "own",
+   "upstream": true,
+   "enabled": false,
+   "compiled": false,
+   "compiled_in": null,
+   "validated": []
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "title": "PWIDE ROOMS held-out level set 4",
+ "about": "Written after the third refreeze: a five-room tunnel first, then a three-room field.",
+ "pads": [[60, 0], [310, 65], [200, 1], [50, 66], [20, 8], [20, 4], [450, 0]],
+ "areas": [
+  {"name": "TUNNEL", "kind": "cavern", "rooms": [
+   ["TUNNEL A", [["pillar", 5], ["crystals", [[9, 11]]]]],
+   ["TUNNEL B", [["lake", 4, 12]]],
+   ["TUNNEL C", [["pillar", 2], ["pillar", 13], ["crystals", [[7, 11], [8, 11]]]]],
+   ["TUNNEL D", [["crystals", [[2, 11], [5, 11], [8, 11], [11, 11]]]]],
+   ["TUNNEL E", [["text", 3, 7, "DAYLIGHT"], ["door", 14]]]]},
+  {"name": "FIELD", "kind": "meadow", "rooms": [
+   ["FIELD 1", [["tree", 3], ["pyramid", 7, 3], ["clouds", [[11, 2]]]]],
+   ["FIELD 2", [["tower", 5], ["tower", 10], ["pond", 12, 16]]],
+   ["FIELD 3", [["text", 2, 6, "THE END"], ["tree", 9], ["door", 14]]]]}
+ ]
+}

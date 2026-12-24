@@ -1,0 +1,15 @@
+# name | 16 header bytes (hex) | expected lite short3 (3.0.1) | what it is
+ines1_mmc1_chrram       4E45531A 08 00 12 00 00 00 00 00 00 00 00 00 | 0 1 | iNES 1.0 MMC1, CHR RAM, battery (SNROM-style): resumes as before
+ines1_mmc1_chrram_b8_2  4E45531A 08 00 12 00 02 00 00 00 00 00 00 00 | 0 0 | iNES 1.0 MMC1, CHR RAM, byte 8 says 16 KB PRG RAM: full state
+ines1_uxrom_chrram      4E45531A 08 00 20 00 00 00 00 00 00 00 00 00 | 0 1 | iNES 1.0 UxROM, CHR RAM: resumes as before
+ines1_mmc1_chrrom       4E45531A 08 10 10 00 00 00 00 00 00 00 00 00 | 1 0 | iNES 1.0 MMC1, CHR ROM (Blaster Master's board): lite as before
+ines1_mmc3_chrrom       4E45531A 10 10 40 00 00 00 00 00 00 00 00 00 | 1 0 | iNES 1.0 MMC3, CHR ROM: lite as before
+nes2_mmc1_snrom         4E45531A 08 00 12 08 00 00 70 07 00 00 00 00 | 0 1 | NES 2.0 MMC1, 8 KB CHR RAM, 8 KB battery RAM: resumes
+nes2_mmc1_sorom         4E45531A 08 00 12 08 00 00 77 07 00 00 00 00 | 0 0 | NES 2.0 MMC1 SOROM (8+8 KB RAM): full state, as before
+nes2_mmc1_sxrom         4E45531A 08 00 12 08 00 00 90 07 00 00 00 00 | 0 0 | NES 2.0 MMC1 SXROM (32 KB RAM): full state, as before
+nes2_uxrom_chrram32k    4E45531A 08 00 20 08 00 00 00 09 00 00 00 00 | 0 0 | NES 2.0 UxROM with 32 KB CHR RAM: beta 2 saved only 8 KB of it
+nes2_mmc3_chrram16k     4E45531A 08 00 40 08 00 00 70 08 00 00 00 00 | 0 0 | NES 2.0 MMC3 with 16 KB CHR RAM: beta 2 saved only 8 KB of it
+nes2_uxrom_chrnvram     4E45531A 08 00 22 08 00 00 00 77 00 00 00 00 | 0 0 | NES 2.0 UxROM with CHR NVRAM beside CHR RAM: full state
+nes2_nrom_chrnvram_only 4E45531A 02 00 00 08 00 00 00 70 00 00 00 00 | 0 0 | NES 2.0 NROM whose CHR is NVRAM only: beta 2 called it CHR ROM (lite, no CHR saved)
+nes2_mapper260_chrrom   4E45531A 10 10 40 08 01 00 00 00 00 00 00 00 | 0 0 | NES 2.0 mapper 260 (low bits read as MMC3), CHR ROM: beta 2 lite
+nes2_mmc3_chrrom        4E45531A 10 10 40 08 00 00 70 00 00 00 00 00 | 1 0 | NES 2.0 MMC3, CHR ROM, 8 KB RAM: lite as before

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SAMPLE ONLY: invented entries in the nes20db layout for testing the offline importer. Not real cartridge data. -->
+<database date="2000-01-01">
+  <!-- Sample A -->
+  <game><prgrom size="32768" crc32="00000001" sha1="a1"/><chrrom size="8192" crc32="00000002" sha1="b1"/><pcb mapper="0" submapper="0"/><console type="0" region="0"/></game>
+  <!-- Sample B -->
+  <game><prgrom size="131072" crc32="00000003" sha1="a2"/><pcb mapper="1" submapper="0"/><console type="0" region="0"/></game>
+  <!-- Sample B duplicate dump (same PRG/CHR): counted once -->
+  <game><prgrom size="131072" crc32="00000003" sha1="a2"/><pcb mapper="1" submapper="0"/><console type="0" region="1"/></game>
+  <!-- Sample C -->
+  <game><prgrom size="131072" crc32="00000004" sha1="a3"/><chrrom size="131072" crc32="00000005" sha1="b3"/><pcb mapper="4" submapper="0"/><console type="0" region="0"/></game>
+  <!-- Sample D: VS System, excluded -->
+  <game><prgrom size="32768" crc32="00000006" sha1="a4"/><pcb mapper="99" submapper="0"/><console type="1" region="0"/></game>
+  <!-- Sample E: mapper not enabled -->
+  <game><prgrom size="262144" crc32="00000007" sha1="a5"/><pcb mapper="5" submapper="0"/><console type="0" region="0"/></game>
+  <!-- Sample F: no upstream implementation -->
+  <game><prgrom size="32768" crc32="00000008" sha1="a6"/><pcb mapper="999" submapper="0"/><console type="0" region="0"/></game>
+</database>

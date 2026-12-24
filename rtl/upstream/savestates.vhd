@@ -27,6 +27,9 @@ entity savestates is
       -- and with no cart RAM at all (Blaster Master: its board has none; nes_top): about 5 KB
       ss_noram                : in     std_logic := '0';
       ss_mt                   : in     std_logic := '0';   -- Metroid: 8 KB of CHR RAM and 8 KB of cart RAM, no mapper RAM
+      -- 3.0: another game (game 0) whose board fits the same layout: 8 KB of CHR RAM, at most 8 KB of cart RAM,
+      -- no mapper RAM (nes.v ss_short3). It saves layout 3 tagged as game 0, so Metroid never takes its states.
+      ss_short3               : in     std_logic := '0';
             
       BUS_Din                 : out    std_logic_vector(BUS_buswidth-1 downto 0) := (others => '0');
       BUS_Adr                 : buffer std_logic_vector(BUS_busadr-1 downto 0) := (others => '0');
@@ -121,7 +124,8 @@ architecture arch of savestates is
    --   0 full:   everything (1.3 MB), any cart
    --   1 lite:   no mapper RAM, no CHR, 32 KB of cart RAM (carts whose graphics are ROM)
    --   2 noram:  as lite with no cart RAM (Blaster Master: its board has none)
-   --   3 mt:     no mapper RAM, 8 KB of CHR RAM, 8 KB of cart RAM (Metroid)
+   --   3 mt:     no mapper RAM, 8 KB of CHR RAM, 8 KB of cart RAM (Metroid; from 3.0 also other games on such a
+   --             board, tagged game 0)
    -- The header's first word tells a load what it holds. From 2.0.0 on it is tagged:
    --   [31:28] x"A", [27:24] format version (1), [23:22] layout, [21:20] game (0 other, 1 Blaster Master,
    --   2 Metroid), [19:0] the state's length in 32-bit words.
@@ -169,7 +173,7 @@ begin
 
    savestate_busy <= '0' when state = IDLE else '1';
 
-   lay_cur  <= 3 when ss_mt = '1' else 2 when ss_lite = '1' and ss_noram = '1' else 1 when ss_lite = '1' else 0;
+   lay_cur  <= 3 when ss_mt = '1' or ss_short3 = '1' else 2 when ss_lite = '1' and ss_noram = '1' else 1 when ss_lite = '1' else 0;
    game_cur <= "10" when ss_mt = '1' else "01" when ss_noram = '1' else "00";
    lay_use  <= lay_ld when loading_lay = '1' else lay_cur;
    type_size  <= lay_size(lay_use, savetype_counter);
@@ -194,7 +198,10 @@ begin
                '1' when ((hdr_tagged_ok = '1' and hdr_lay = 2) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 2)) and
                         game_cur = "01" else
                '1' when ((hdr_tagged_ok = '1' and hdr_lay = 3) or (hdr_tagged_ok = '0' and hdr_legacy_lay = 3)) and
-                        game_cur = "10" else '0';
+                        game_cur = "10" else
+               -- 3.0: a game-0 cart on a layout-3 board takes tagged layout-3 states of game 0 (never untagged ones,
+               -- which only Metroid's betas wrote)
+               '1' when hdr_tagged_ok = '1' and hdr_lay = 3 and game_cur = "00" and ss_short3 = '1' else '0';
    hdr_ok <= '1' when (hdr_tagged_ok = '1' or (hdr_word(31 downto 28) /= SS_TAG and hdr_legacy_ok = '1')) and
                       lay_fits = '1' else '0';
 

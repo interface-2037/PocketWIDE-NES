@@ -89,6 +89,7 @@ module NES(
 	output        ss_lite,        // this cart saves a short state (see below); core_top reports its size to the Pocket
 	input         ss_noram,       // ... and without cart RAM (nes_top: Blaster Master)
 	input         ss_mt,          // Metroid's short state: 8 KB of CHR RAM, 8 KB of cart RAM (nes_top)
+	output        ss_short3,      // 3.0: another cart on a board that fits Metroid's layout (see below)
 	output  [1:0] joypad_clock,   // Set to 1 for each joypad to clock it.
 	output  [2:0] joypad_out,     // Set to 1 to strobe joypads. Then set to zero to keep the value.
 	input   [4:0] joypad1_data,   // Port1
@@ -973,6 +974,7 @@ savestates savestates (
 	.ss_lite                (ss_lite),
 	.ss_noram               (ss_noram),
 	.ss_mt                  (ss_mt),
+	.ss_short3              (ss_short3),
 
 	.BUS_Din                (SaveStateBus_Din),
 	.BUS_Adr                (SaveStateBus_Adr),
@@ -1026,11 +1028,8 @@ assign sleep_savestate = sleep_rewind | sleep_savestates;
 // Pocket: the Pocket copies a save state out a word at a time, so the stock 1.3 MB state froze the game for
 // about 18 s. 1 MB of it is CHR and 256 KB cart RAM. Carts whose CHR is ROM (it never changes) on mappers that
 // keep it that way and need no more than 32 KB of cart RAM save a short state without CHR and with 32 KB of cart RAM.
-wire [7:0] ss_mapper = mapper_flags[7:0];
-wire ss_lite_mapper = ss_mapper == 8'd0 || ss_mapper == 8'd1 || ss_mapper == 8'd3 || ss_mapper == 8'd4 ||
-	ss_mapper == 8'd9 || ss_mapper == 8'd10 || ss_mapper == 8'd66;
-assign ss_lite = ss_lite_mapper && !mapper_flags[15] &&                           // CHR is ROM
-	(!mapper_flags[35] || (mapper_flags[29:26] <= 4'd9 && mapper_flags[34:31] <= 4'd9)); // NES 2.0: cart RAM <= 32 KB
+// 3.0.1: the conditions live in rtl/ss_layout.sv (unit-tested with the game loader's flags)
+ss_layout ss_lay (.mapper_flags(mapper_flags), .ss_mt(ss_mt), .ss_lite(ss_lite), .ss_short3(ss_short3));
 
 // wide view taps (read only)
 assign wv_tap = {14'd0, chr_linaddr[16:12],                // [113:109] background CHR bank (MMC1)

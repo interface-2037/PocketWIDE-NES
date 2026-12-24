@@ -1,0 +1,19 @@
+{
+ "schema": "pwnes-facts/1",
+ "produced_by": "history (Dec 22, 2026, before games/mm2 existed); template: every value still unknown is written as \"unknown\"; fill each from the port on the author's PC with its evidence",
+ "game": {"title": "Mega Man 2", "region": "unknown", "revision": "unknown"},
+ "rom": {"sha256": "unknown", "mapper": 1, "prg_bytes": 262144, "chr_bytes": 0},
+ "ram": {"area": "unknown", "camera_x": {"lo": "unknown", "hi": "unknown"}, "camera_y": {"lo": "unknown", "hi": "unknown"}},
+ "camera": {"mode": "hardware"},
+ "map": {"format": "unknown", "levels": [], "chr": {"source": "ram"}},
+ "view": {"outside": {"rows": 40}},
+ "evidence": [
+  {"fact": "rom.identity", "how": "to do: pwnes scan on the author's PC", "confidence": "guess"},
+  {"fact": "ram.camera_x", "how": "to do: RAM watch in the port", "confidence": "guess"},
+  {"fact": "ram.camera_y", "how": "to do: RAM watch during a vertical screen change", "confidence": "guess"},
+  {"fact": "map.format", "how": "to do: the port's stage loader", "confidence": "guess"},
+  {"fact": "map.levels", "how": "to do: stage table offsets per stage", "confidence": "guess"}
+ ],
+ "expected": {"mapper": "MMC1 (1)", "prg": "256 KB", "chr": "8 KB CHR RAM: to check against the ROM's header",
+              "notes": "these three are what PLAYBOOK.md says; preflight compares them with the ROM"}
+}

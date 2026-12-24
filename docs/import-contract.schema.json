@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pwnes-import/1",
+  "title": "PocketWIDE NES import contract, version 1",
+  "description": "Facts a porting process (e.g. the Windows port supervisor) learned about one NES game, for `pwnes draft --facts`. Holds addresses, sizes and evidence only, never ROM bytes. RAM addresses are NES CPU addresses $0000-$07FF; numbers may be integers or strings like \"0x30\".",
+  "type": "object",
+  "required": ["schema", "game", "evidence"],
+  "$defs": {
+    "num": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "string", "pattern": "^(0x[0-9A-Fa-f]+|[0-9]+)$"}]},
+    "ram": {"$ref": "#/$defs/num", "description": "NES RAM address, $0000-$07FF"},
+    "axis16": {"type": "object", "required": ["lo"], "properties": {
+      "lo": {"$ref": "#/$defs/ram"}, "hi": {"$ref": "#/$defs/ram"},
+      "unit_shift": {"type": "integer", "minimum": 0, "maximum": 7, "description": "the 16-bit value counts pixels << unit_shift"}}},
+    "axisrows": {"type": "object", "required": ["fine", "row"], "properties": {
+      "fine": {"$ref": "#/$defs/ram"}, "row": {"$ref": "#/$defs/ram"},
+      "row_height": {"type": "integer", "description": "lines per row; 240 is a hardware mode, anything else needs the program camera"}}}
+  },
+  "properties": {
+    "schema": {"const": "pwnes-import/1"},
+    "produced_by": {"type": "string", "description": "tool and version that wrote this"},
+    "game": {"type": "object", "required": ["title"], "properties": {
+      "title": {"type": "string"},
+      "region": {"type": "string"},
+      "revision": {"type": "string"},
+      "rom_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of PRG+CHR without header or trainer (what `pwnes scan` prints)"}}},
+    "ram": {"type": "object", "properties": {
+      "area": {"$ref": "#/$defs/ram", "description": "byte that changes when the level/area changes"},
+      "camera_x": {"$ref": "#/$defs/axis16"},
+      "camera_y": {"oneOf": [{"$ref": "#/$defs/axis16"}, {"$ref": "#/$defs/axisrows"}]},
+      "player_x_lo": {"$ref": "#/$defs/ram"}, "player_x_hi": {"$ref": "#/$defs/ram"},
+      "player_y_lo": {"$ref": "#/$defs/ram"}, "player_y_hi": {"$ref": "#/$defs/ram"},
+      "scroll": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/ram"}, "description": "other bytes the map program needs every frame"}}},
+    "map": {"type": "object", "properties": {
+      "format": {"type": "string", "description": "short name of the level data encoding, e.g. rle-rows, metatile-2x2, screen-pointers"},
+      "prg_ranges": {"type": "array", "items": {"type": "object", "required": ["prg_offset", "len"], "properties": {
+        "prg_offset": {"$ref": "#/$defs/num", "description": "offset in PRG ROM (no header)"},
+        "len": {"$ref": "#/$defs/num"}, "what": {"type": "string"}}}},
+      "chr_banks_4k": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "4 KB CHR ROM banks the background uses"},
+      "rooms": {"type": "boolean", "description": "the game is built from rooms/screens with doors (draws the room grid)"},
+      "width_tiles": {"type": "integer"}, "height_tiles": {"type": "integer"}}},
+    "screen": {"type": "object", "properties": {
+      "hud": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "lines": {"type": "integer"}}},
+      "split_scroll": {"type": "boolean"}}},
+    "evidence": {"type": "array", "items": {"type": "object", "required": ["fact", "how"], "properties": {
+      "fact": {"type": "string", "description": "which field this supports, e.g. ram.camera_x"},
+      "how": {"type": "string", "description": "how it was found: watch, disassembly note, trace, test"},
+      "confidence": {"enum": ["guess", "observed", "verified"]}}}}
+  }
+}

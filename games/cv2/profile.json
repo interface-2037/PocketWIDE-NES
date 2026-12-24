@@ -1,0 +1,27 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "Castlevania II - Simon's Quest (USA)",
+  "identity": {"mapper": 1, "submapper": 0, "prg_bytes": 131072, "chr_bytes": 131072,
+               "sha256": ["f014d4746b2c16f27f87330827091d28720199b5d9d9f5f41cb1fd9f6d97e3f6"]},
+  "package": {
+    "code": {"load": "0x8800", "entry": "0x8800", "max": "0x2000", "bss": "0xA800", "stack": "0xBFF0", "sources": ["cv2.c"]},
+    "wide_view": {
+      "capture": {"area": "0x30", "cam_x_lo": "0x53", "cam_x_hi": "0x54", "cam_y_lo": "0x56", "cam_y_hi": "0x57",
+                  "player0": "0x70", "player1": "0x71", "player2": "0x18", "player3": "0x2C", "scroll0": "0x21", "scroll1": "0xFC", "scroll2": "0xFD"},
+      "camera": {"program": true},
+      "chr": {"base_bank": 0},
+      "no_room_grid": true,
+      "dma": [
+        {"src": "0x8000", "dst": "0x0", "len": "0x4000"},
+        {"src": "0x10000", "dst": "0x4000", "len": "0x4000"},
+        {"src": "0x1F7C0", "dst": "0x8000", "len": "0x440"},
+        {"src": "0x200000", "dst": "0x0", "len": "0x1000", "to": "chr"},
+        {"src": "0x202000", "dst": "0x2000", "len": "0x1000", "to": "chr"},
+        {"src": "0x204000", "dst": "0x4000", "len": "0x1000", "to": "chr"},
+        {"src": "0x206000", "dst": "0x6000", "len": "0x1000", "to": "chr"},
+        {"src": "0x208000", "dst": "0x8000", "len": "0x1000", "to": "chr"},
+        {"src": "0x20B000", "dst": "0xB000", "len": "0x1000", "to": "chr"}
+      ]
+    }
+  }
+}

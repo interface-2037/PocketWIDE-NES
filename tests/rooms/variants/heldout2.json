@@ -1,0 +1,16 @@
+{
+ "title": "PWIDE ROOMS held-out level set 2",
+ "about": "Written after the refreeze: a two-room cave first, then a five-room valley; the area kinds swapped.",
+ "pads": [[60, 0], [120, 65], [250, 1], [60, 66], [20, 8], [20, 4], [580, 0]],
+ "areas": [
+  {"name": "CAVE", "kind": "cavern", "rooms": [
+   ["CAVE START", [["crystals", [[2, 11], [13, 11]]], ["pillar", 8]]],
+   ["CAVE EXIT", [["lake", 1, 8], ["text", 3, 7, "OUT"], ["door", 14]]]]},
+  {"name": "VALLEY", "kind": "meadow", "rooms": [
+   ["VALLEY 1", [["flag", 1], ["pyramid", 6, 2], ["pyramid", 11, 2]]],
+   ["VALLEY 2", [["tree", 2], ["tree", 6], ["tower", 10], ["clouds", [[3, 1], [12, 2]]]]],
+   ["VALLEY 3", [["pond", 2, 14], ["stars", [[4, 7], [8, 6], [12, 7]]]]],
+   ["VALLEY 4", [["pyramid", 1, 7]]],
+   ["VALLEY 5", [["text", 2, 6, "BACK IN"], ["door", 14], ["tree", 7]]]]}
+ ]
+}

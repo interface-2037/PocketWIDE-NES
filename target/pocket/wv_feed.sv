@@ -105,7 +105,23 @@ module wv_feed (
     output logic [3:0]  chr_bank,           // background CHR bank in use, minus 8
     output logic [95:0] col,                // background palettes, NES color numbers
     output logic        tm_we,  output logic [15:0] tm_addr, output logic [9:0] tm_data,
-    output logic        chr_we, output logic [15:0] chr_addr, output logic [7:0] chr_data
+    output logic        chr_we, output logic [15:0] chr_addr, output logic [7:0] chr_data,
+    // 3.0: game packages (only for games without a built-in profile, game = 0)
+    input  logic        slots_done,         // the Pocket has finished loading the data slots (synced, level)
+    // candidate (v3-pkg-session): what data slot 13 got in this load (core_top, synced): {slot 13 written since the
+    // load began, its size from the Pocket's write request}. Lets the loader tell a package of this load from one
+    // left in SDRAM by an earlier load.
+    input  logic        pk_fresh,
+    input  logic [16:0] pk_size,
+    input  logic [16:0] pk_count,           // bytes of slot 13 written in this load
+    output logic        dm_req,             // DMA read of 8 SDRAM bytes: toggles with each request (resume_port)
+    output logic [21:0] dm_addr,            // the SDRAM byte address / 8
+    input  logic [63:0] dm_rdata,           // the 8 bytes, stable once dm_done has toggled to match dm_req
+    input  logic        dm_done,            // toggles when a request is done (another clock domain)
+    output logic        pkg_on,             // a package runs the wide view
+    output logic signed [15:0] pkg_hx, pkg_hy,   // its HUD box
+    output logic        pkg_no_rooms,       // its map has no room grid
+    output logic        pk_hold             // candidate: keep this game paused until its package runs or is refused
 );
     // ---- the taps ----
     wire       ppu_ce     = tap[0];
@@ -175,6 +191,22 @@ module wv_feed (
         end
     end
     wire ld_prg = hdr_n == 5'd16 && ld_we && ld_addr < 25'h20000;      // the PRG, after the header
+    // 3.0: the device fingerprint of the whole PRG (rotate left 5, xor each byte, in load order) and its length,
+    // for checking that a package belongs to this ROM. Over the first 128 KB it is nes_top's game rule.
+    logic [31:0] fp_all = 32'd0;
+    logic [21:0] fp_n = 22'd0;
+    logic [24:0] fp_last = 25'd0;
+    always_ff @(posedge clk) begin
+        if (downloading && !dl_prev) begin fp_all <= 32'd0; fp_n <= 22'd0; end
+        else if (hdr_n == 5'd16 && ld_we && ld_addr < 25'h200000) begin
+            fp_last <= ld_addr;
+            if (ld_addr == 25'd0) begin fp_all <= {24'd0, ld_data}; fp_n <= 22'd1; end
+            else if (ld_addr == fp_last + 1'd1) begin
+                fp_all <= {fp_all[26:0], fp_all[31:27]} ^ {24'd0, ld_data};
+                fp_n <= fp_n + 1'd1;
+            end
+        end
+    end
     wire [2:0] ld_b = ld_addr[16:14];
     wire [15:0] ld_a = {ld_b == 3'd7 ? 2'b11 : 2'b10, ld_addr[13:0]}; // its CPU address
     wire [2:0] ld_b1 = ld_b - 3'd1;
@@ -203,23 +235,25 @@ module wv_feed (
     wire chr_ld_we = ld_we && ld_addr >= 25'h208000 && ld_addr < 25'h218000;
     wire [24:0] ld_chr = ld_addr - 25'h208000;
     wire chr_ppu_we = ppu_ce && nt_write && !ppu_addr[13];
-    always_comb begin
-        if (!mt) begin
-            chr_we = chr_ld_we; chr_addr = ld_chr[15:0]; chr_data = ld_data;
-        end else if (ss_chr) begin
-            chr_we = 1'b1; chr_addr = {3'b0, ss[66:65], ss_addr}; chr_data = ss_data;
-        end else begin
-            chr_we = chr_ppu_we; chr_addr = {3'b0, ppu_addr[12:0]}; chr_data = ppu_wdata;
-        end
-    end
-
+    // ---- 3.0 package registers (written by the map program; only game 0 can turn them on) ----
+    logic        copy_wr = 1'b0;            // the map program may write the PRG copy and the CHR copy
+    logic        pkg_fault = 1'b0;          // the watchdog stopped a package: plain picture until the next ROM
+    logic        wd_trip = 1'b0;            // one clock: the watchdog resets the map CPU
+    logic [10:0] cap_a [0:11];              // the RAM addresses captured at each scroll write, in package mode
+    logic [2:0]  cam_xsh = 3'd4, cam_ysh = 3'd4;   // camera: ({hi, lo} >> shift), 11 bits
+    logic        cam_rows = 1'b0;           // camera Y in rows of 240 lines: hi * 240 + lo
+    logic        cam_fw = 1'b0;             // camera from the program itself (IO_CX/IO_CY), may be a frame late
+    logic        chr_ram = 1'b0;            // CHR copy follows the PPU's CHR RAM writes (else the program fills it)
+    logic [4:0]  chr_base = 5'd8;           // CHR ROM: the 4 KB bank shown as copy bank 0
+    logic [1:0]  dm_done_s = 2'd0;
+    wire         dm_busy = dm_req != dm_done_s[1];
 
     // ---- the CPU ----
     logic        mem_valid, mem_instr, mem_ready;
     logic [31:0] mem_addr, mem_wdata, mem_rdata;
     logic [3:0]  mem_wstrb;
     logic [3:0]  cpu_rst = 4'hF;
-    always_ff @(posedge clk) cpu_rst <= (reset || downloading) ? 4'hF : {cpu_rst[2:0], 1'b0};
+    always_ff @(posedge clk) cpu_rst <= (reset || downloading || wd_trip) ? 4'hF : {cpu_rst[2:0], 1'b0};
     picorv32 #(
         .ENABLE_COUNTERS(0), .ENABLE_COUNTERS64(0), .ENABLE_REGS_DUALPORT(1),
         .TWO_STAGE_SHIFT(1), .BARREL_SHIFTER(0), .COMPRESSED_ISA(0),
@@ -242,6 +276,24 @@ module wv_feed (
     wire start = mem_valid && !ack;
     wire wr = start && |mem_wstrb;
     wire [3:0] region_sel = mem_addr[31:28];
+    wire capset_we = wr && region_sel == 4'h3 && mem_addr[6:2] == 5'd31;   // candidate: see the captures below
+    // 3.0: a package fills the CHR copy itself (word writes to 0x5000_0000 + 4 * index, the byte in bits 7-0),
+    // or follows the CHR RAM like Metroid
+    wire cpu_chr_we = start && |mem_wstrb && mem_addr[31:28] == 4'h5 && game == 2'd0 && copy_wr && !downloading;
+    wire chr_follow = mt || (pkg_on && chr_ram);
+    always_comb begin
+        if (cpu_chr_we) begin
+            chr_we = 1'b1; chr_addr = mem_addr[17:2]; chr_data = mem_wdata[7:0];
+        end else if (!chr_follow) begin
+            chr_we = chr_ld_we && !pkg_on; chr_addr = ld_chr[15:0]; chr_data = ld_data;
+        end else if (ss_chr) begin
+            chr_we = 1'b1; chr_addr = {3'b0, ss[66:65], ss_addr}; chr_data = ss_data;
+        end else begin
+            chr_we = chr_ppu_we; chr_addr = {3'b0, ppu_addr[12:0]}; chr_data = ppu_wdata;
+        end
+    end
+
+
     logic [3:0] rsel;
     logic [4:0] io_idx;
     always_ff @(posedge clk) if (start) begin rsel <= region_sel; io_idx <= mem_addr[6:2]; end
@@ -257,8 +309,9 @@ module wv_feed (
     wire nt_we = nt_ppu_we || ss_nt;                     // and what a save-state load puts back
     wire [10:0] nt_waddr = ss_nt ? ss_addr : {vram_a10, ppu_addr[9:0]};
     wire [7:0] nt_wdata = ss_nt ? ss_data : ppu_wdata;
-    wire cpu_prg_we = mt_win && !downloading && wr && region_sel == 4'h1 && mem_addr[17:16] == 2'b00 && mem_addr[15:14] != 2'b11 &&
-                      mem_addr[15:0] >= 16'h5B00;   // its scratch only: the ROM windows below stay as loaded
+    wire cpu_prg_we = !downloading && wr && region_sel == 4'h1 && mem_addr[17:16] == 2'b00 && mem_addr[15:14] != 2'b11 &&
+                      ((mt_win && mem_addr[15:0] >= 16'h5B00) ||    // Metroid's scratch only: the ROM windows below stay as loaded
+                       (game == 2'd0 && copy_wr));                   // 3.0: a package's code, windows and scratch
     // the bank 7 table: 32 bytes, in logic (a block RAM each would be 4 of the chip's few left)
     logic [7:0] tbl_mem [0:31];
     logic [2:0] tbl_ra;
@@ -299,7 +352,11 @@ module wv_feed (
     logic [4:0] ss_b0 = 5'd0, ss_b1 = 5'd0;
     logic [1:0] ss_mir = 2'd2;
     wire [4:0] ss_chrsel = ss_c4 ? (ss_bgpatt ? ss_b1 : ss_b0) : {ss_b0[4:1], ss_bgpatt};
-    wire ss_chr_ok = ss_chrsel >= 5'd8 && ss_chrsel < 5'd24;
+    // CHR ROM banks shown: 8-23 (Blaster Master), or a package's 16 from chr_base (3.0)
+    wire [5:0] chr_lo = pkg_on ? {1'b0, chr_base} : 6'd8;
+    wire [5:0] chr_hi = chr_lo + 6'd16;
+    wire ss_chr_ok = {1'b0, ss_chrsel} >= chr_lo && {1'b0, ss_chrsel} < chr_hi;
+    wire [3:0] ss_chr_idx = ss_chrsel[3:0] - chr_lo[3:0];
     wire load_end = loading_prev && !ss_loading;
     wire cpu_wr = cpu_ce && mw_int;
     wire ppu_reg = addr[15:13] == 3'b001;
@@ -307,26 +364,47 @@ module wv_feed (
     wire ram_we = (cpu_wr && addr[15:11] == 5'b00000) || ss_ram;
     wire [10:0] ram_a = ss_ram ? ss_addr : addr[10:0];
     wire [7:0] ram_d = ss_ram ? ss_data : dbus;
+    // The 12 captured addresses: Blaster Master's or Metroid's (2.0.0), or in package mode the package's (3.0).
+    // Slot 0 is the area byte, slots 1-4 the camera (x lo, x hi, y lo, y hi), 5-8 the player, 9-11 scroll.
+    wire [10:0] ca0  = pkg_on ? cap_a[0]  : (mt ? 11'h074 : 11'h014);
+    wire [10:0] ca1  = pkg_on ? cap_a[1]  : (mt ? 11'h049 : 11'h01C);
+    wire [10:0] ca2  = pkg_on ? cap_a[2]  : (mt ? 11'h04F : 11'h01D);
+    wire [10:0] ca3  = pkg_on ? cap_a[3]  : (mt ? 11'h050 : 11'h01E);
+    wire [10:0] ca4  = pkg_on ? cap_a[4]  : (mt ? 11'h0FF : 11'h01F);
+    wire [10:0] ca5  = pkg_on ? cap_a[5]  : 11'h402;
+    wire [10:0] ca6  = pkg_on ? cap_a[6]  : 11'h403;
+    wire [10:0] ca7  = pkg_on ? cap_a[7]  : 11'h404;
+    wire [10:0] ca8  = pkg_on ? cap_a[8]  : 11'h405;
+    wire [10:0] ca9  = pkg_on ? cap_a[9]  : 11'h0F1;
+    wire [10:0] ca10 = pkg_on ? cap_a[10] : 11'h0FC;
+    wire [10:0] ca11 = pkg_on ? cap_a[11] : 11'h0FD;
     always_ff @(posedge clk) begin
         if (ram_we) begin
             // Metroid: $74 area, $49 scroll direction, $4F room row, $50 room column, $FF PPUCTRL copy
-            if (ram_a == (mt ? 11'h074 : 11'h014)) r14 <= ram_d;
-            if (ram_a == (mt ? 11'h049 : 11'h01C)) r1c <= ram_d;
-            if (ram_a == (mt ? 11'h04F : 11'h01D)) r1d <= ram_d;
-            if (ram_a == (mt ? 11'h050 : 11'h01E)) r1e <= ram_d;
-            if (ram_a == (mt ? 11'h0FF : 11'h01F)) r1f <= ram_d;
-            case (ram_a)
-                11'h402: r402 <= ram_d;
-                11'h403: r403 <= ram_d;
-                11'h404: r404 <= ram_d;
-                11'h405: r405 <= ram_d;
-                11'h0F1: rf1 <= ram_d;
-                11'h0FC: rfc <= ram_d;
-                11'h0FD: rfd <= ram_d;
+            if (ram_a == ca0)  r14 <= ram_d;
+            if (ram_a == ca1)  r1c <= ram_d;
+            if (ram_a == ca2)  r1d <= ram_d;
+            if (ram_a == ca3)  r1e <= ram_d;
+            if (ram_a == ca4)  r1f <= ram_d;
+            if (ram_a == ca5)  r402 <= ram_d;
+            if (ram_a == ca6)  r403 <= ram_d;
+            if (ram_a == ca7)  r404 <= ram_d;
+            if (ram_a == ca8)  r405 <= ram_d;
+            if (ram_a == ca9)  rf1 <= ram_d;
+            if (ram_a == ca10) rfc <= ram_d;
+            if (ram_a == ca11) rfd <= ram_d;
+        end
+        // candidate: the map program sets a captured byte itself (write 31: {slot[11:8], value[7:0]}), from the
+        // NES RAM in SDRAM, so a save-state load that came before package mode doesn't leave stale values
+        if (capset_we)
+            case (mem_wdata[11:8])
+                4'd0: r14 <= mem_wdata[7:0];  4'd1: r1c <= mem_wdata[7:0];  4'd2: r1d <= mem_wdata[7:0];
+                4'd3: r1e <= mem_wdata[7:0];  4'd4: r1f <= mem_wdata[7:0];  4'd5: r402 <= mem_wdata[7:0];
+                4'd6: r403 <= mem_wdata[7:0]; 4'd7: r404 <= mem_wdata[7:0]; 4'd8: r405 <= mem_wdata[7:0];
+                4'd9: rf1 <= mem_wdata[7:0];  4'd10: rfc <= mem_wdata[7:0]; 4'd11: rfd <= mem_wdata[7:0];
                 default: ;
             endcase
-        end
-        if (cpu_wr && addr == 16'h0014)
+        if (cpu_wr && addr == (pkg_on ? {5'd0, cap_a[0]} : 16'h0014))
             nt_since_area <= 16'd0;
         else if (nt_ppu_we && nt_since_area != 16'hFFFF)
             nt_since_area <= nt_since_area + 1'd1;
@@ -365,16 +443,16 @@ module wv_feed (
             col[{2'd2, ss_palj} * 6 +: 6] <= ss[42:37];
             col[{2'd3, ss_palj} * 6 +: 6] <= ss[48:43];
         end
-        if (mt) begin
+        if (mt || (pkg_on && chr_ram)) begin
             if (bgchr_we != 2'b00) fetched_bank <= {3'd0, chr_sel[0]};    // Metroid: 8 KB CHR RAM, banks 0-1
-        end else if (bgchr_we != 2'b00 && chr_sel >= 5'd8 && chr_sel < 5'd24)
-            fetched_bank <= chr_sel[3:0] - 4'd8;
+        end else if (bgchr_we != 2'b00 && {1'b0, chr_sel} >= chr_lo && {1'b0, chr_sel} < chr_hi)
+            fetched_bank <= chr_sel[3:0] - chr_lo[3:0];
         if (ss_ppu1) ss_bgpatt <= ss[27];
         if (ss_map1) {ss_b1, ss_b0, ss_c4, ss_mir} <= ss[63:51];
         if (load_end) begin
             mirroring <= ss_mir;
-            if (mt) fetched_bank <= {3'd0, ss_bgpatt};
-            else if (ss_chr_ok) fetched_bank <= ss_chrsel[3:0] - 4'd8;
+            if (mt || (pkg_on && chr_ram)) fetched_bank <= {3'd0, ss_bgpatt};
+            else if (ss_chr_ok) fetched_bank <= ss_chr_idx;
         end
         line_prev <= scanline;
         if (scanline == 9'd120 && line_prev != 9'd120)
@@ -398,7 +476,7 @@ module wv_feed (
     logic [1:0] map_frames = 2'd0;
     logic [2:0] off_frames = 3'd0;
     wire nes_frame = scanline == 9'd241 && line_prev != 9'd241;
-    wire [6:0] hold_max = mt ? 7'd120 : 7'd60;
+    wire [6:0] hold_max = (mt || pkg_on) ? 7'd120 : 7'd60;
     always_ff @(posedge clk) begin
         busy_prev <= ss_busy;
         if (ss_busy && !busy_prev) begin
@@ -419,7 +497,7 @@ module wv_feed (
                 else if (off_frames != 3'd7) off_frames <= off_frames + 1'd1;
             end
             if (post_frames >= hold_max || map_frames == 2'd3 || off_frames >= 3'd6 ||
-                (game == 2'd0 && post_frames >= 7'd4))
+                (game == 2'd0 && !pkg_on && post_frames >= 7'd4))
                 hold <= 1'b0;
         end
         if (reset) hold <= 1'b0;
@@ -445,8 +523,15 @@ module wv_feed (
     wire [7:0] mt_rowy = mt_row - {7'd0, !mt_dir[1] && mt_dir == 8'd1 && sfc != 8'd0};
     wire [10:0] mt_cx = {mt_dir[1] ? mt_colx[2:0] : mt_col[2:0], sfd};
     wire [10:0] mt_cy = {mt_rowy[2:0], 8'd0} - {mt_rowy[6:0], 4'd0} + {3'd0, sfc};
-    wire [10:0] cam_px = mt ? mt_cx : {s1d[6:0], s1c[7:4]};
-    wire [10:0] cam_py = mt ? mt_cy : {s1f[6:0], s1e[7:4]};
+    // 3.0, a package: x = ({slot 2, slot 1} >> xsh), y = ({slot 4, slot 3} >> ysh) or slot 4 * 240 + slot 3,
+    // or the program's own camera (IO_CX, IO_CY: it can be a frame late, so sprites may wiggle)
+    wire [15:0] pk_x16 = {s1d, s1c} >> cam_xsh;
+    wire [15:0] pk_y16 = {s1f, s1e} >> cam_ysh;
+    wire [15:0] pk_yr  = {s1f, 8'd0} - {4'd0, s1f, 4'd0} + {8'd0, s1e};
+    wire [10:0] pk_px = cam_fw ? p_cx[10:0] : pk_x16[10:0];
+    wire [10:0] pk_py = cam_fw ? p_cy[10:0] : cam_rows ? pk_yr[10:0] : pk_y16[10:0];
+    wire [10:0] cam_px = pkg_on ? pk_px : mt ? mt_cx : {s1d[6:0], s1c[7:4]};
+    wire [10:0] cam_py = pkg_on ? pk_py : mt ? mt_cy : {s1f[6:0], s1e[7:4]};
     wire [10:0] dcx = cam_px - vx_next[10:0];         // around the 2048-pixel world
     wire [10:0] dcy = cam_py - vy_next[10:0];
     always_ff @(posedge clk) begin
@@ -471,10 +556,10 @@ module wv_feed (
             cx <= {{5{dcx[10]}}, dcx};
             cy <= {{5{dcy[10]}}, dcy};
         end
-        if (load_end && mt)                           // a load: the loaded bank, from this frame on
+        if (load_end && (mt || (pkg_on && chr_ram)))  // a load: the loaded bank, from this frame on
             chr_bank <= {3'd0, ss_bgpatt};
         else if (load_end && ss_chr_ok)
-            chr_bank <= ss_chrsel[3:0] - 4'd8;
+            chr_bank <= ss_chr_idx;
         if (wr && region_sel == 4'h3 && mem_addr[6:2] == 5'd22) begin
             p_show <= mem_wdata[0];
             p_solid <= mem_wdata[1];
@@ -485,6 +570,80 @@ module wv_feed (
             solid <= 1'b0;
             p_new <= 1'b0;
         end
+    end
+
+    // ---- candidate (start order): hold a game without a built-in profile from the end of its download until the map
+    // program says its package runs (after setting the captures, CHR mode and the copies) or that there is none
+    // (PKG_CTL bit 3), so the game's first writes (an area byte, its CHR RAM) are seen. Bounded: HOLD_MAX clocks
+    // (5 s at 21.47 MHz) from the end of the download, should the Pocket or the program never answer. Never for
+    // Blaster Master or Metroid (game 1, 2: known before the NES leaves reset). Timed in clocks, not NES frames: the
+    // NES is paused meanwhile.
+    localparam [26:0] HOLD_MAX = 27'd107_350_000;
+    logic pkh_armed = 1'b0, pkh_rel = 1'b0, pkh_dl = 1'b0;
+    logic [26:0] pkh_t = 27'd0;
+    wire fw_release = wr && region_sel == 4'h3 && mem_addr[6:2] == 5'd23 && mem_wdata[3];
+    always_ff @(posedge clk) begin
+        pkh_dl <= downloading;
+        if (reset || downloading) begin
+            pkh_armed <= 1'b0; pkh_rel <= 1'b0; pkh_t <= 27'd0;
+        end else begin
+            if (pkh_dl) pkh_armed <= 1'b1;               // the download just ended
+            if (pkh_armed && !pkh_rel) begin
+                if (game != 2'd0 || fw_release || pkh_t == HOLD_MAX) pkh_rel <= 1'b1;
+                else pkh_t <= pkh_t + 1'd1;
+            end
+        end
+    end
+    assign pk_hold = pkh_armed && !pkh_rel && game == 2'd0;
+
+    // ---- 3.0: package control, DMA and the watchdog ----
+    // Writes: 23 control (bit 0 copy writable, bit 1 package mode, bit 3 let a held game go (candidate)); 24 capture address
+    // ({slot[15:12], address[10:0]}); 25 camera (xsh[2:0], ysh[6:4], rows[8], program camera[9]); 26 CHR (base[4:0],
+    // CHR RAM[8]); 27 HUD box (x[15:0], y[31:16]); 28 DMA source (SDRAM byte address); 29 start the DMA;
+    // 30 flags (bit 0 no room grid). Only game 0 (no built-in profile) can turn package mode on.
+    logic [7:0] wd_frames = 8'd0;
+    always_ff @(posedge clk) begin
+        dm_done_s <= {dm_done_s[0], dm_done};
+        wd_trip <= 1'b0;
+        if (wr && region_sel == 4'h3)
+            case (mem_addr[6:2])
+                5'd23: begin
+                    copy_wr <= mem_wdata[0] && game == 2'd0 && !pkg_fault;
+                    pkg_on <= mem_wdata[1] && game == 2'd0 && !pkg_fault;
+                end
+                5'd24: cap_a[mem_wdata[15:12] < 4'd12 ? mem_wdata[15:12] : 4'd0] <= mem_wdata[10:0];
+                5'd25: begin cam_xsh <= mem_wdata[2:0]; cam_ysh <= mem_wdata[6:4]; cam_rows <= mem_wdata[8]; cam_fw <= mem_wdata[9]; end
+                5'd26: begin chr_base <= mem_wdata[4:0]; chr_ram <= mem_wdata[8]; end
+                5'd27: begin pkg_hx <= mem_wdata[15:0]; pkg_hy <= mem_wdata[31:16]; end
+                5'd28: dm_addr <= mem_wdata[24:3];
+                5'd29: if (!dm_busy) dm_req <= ~dm_req;
+                5'd30: pkg_no_rooms <= mem_wdata[0];
+                default: ;
+            endcase
+        // the watchdog: a package that stops committing frames for 180 NES frames is switched off
+        if (wr && region_sel == 4'h3 && mem_addr[6:2] == 5'd22)
+            wd_frames <= 8'd0;
+        else if (pkg_on && nes_frame) begin
+            if (wd_frames == 8'd179) begin
+                wd_trip <= 1'b1;
+                pkg_fault <= 1'b1;
+                pkg_on <= 1'b0;
+                copy_wr <= 1'b0;
+                wd_frames <= 8'd0;
+            end else
+                wd_frames <= wd_frames + 1'd1;
+        end
+        if (reset || downloading || game != 2'd0) begin   // a new ROM, or a built-in game: no package
+            copy_wr <= 1'b0;
+            pkg_on <= 1'b0;
+            pkg_no_rooms <= 1'b0;
+            cam_fw <= 1'b0;
+            cam_rows <= 1'b0;
+            chr_ram <= 1'b0;
+            wd_frames <= 8'd0;
+        end
+        if (reset || downloading)
+            pkg_fault <= 1'b0;
     end
 
     logic [31:0] io_q;
@@ -503,6 +662,15 @@ module wv_feed (
             5'd10: io_q = loadcnt;
             5'd11: io_q = {16'd0, nt_since_area};
             5'd12: io_q = {30'd0, game};
+            // 3.0
+            5'd13: io_q = fp_all;                                   // device fingerprint of the whole PRG
+            5'd14: io_q = {h_f7, h_f6, h_chr, h_prg};               // iNES header bytes 7, 6, 5, 4
+            5'd15: io_q = {10'd0, fp_n};                            // PRG bytes in the fingerprint
+            5'd24: io_q = {21'd0, ss_busy, 1'b1, pk_hold, pk_fresh, 1'b1, slots_done, pkg_fault, pkg_on, copy_wr, dm_busy, 1'b1};   // candidate: bit 8 the game is held, bit 9 this core holds games   // bit 0: this core has packages; bit 6: it reports slot 13 per load (bit 7)
+            5'd16: io_q = {15'd0, pk_size};                         // candidate: slot 13's size in this load
+            5'd17: io_q = {15'd0, pk_count};                        // candidate: its bytes written so far
+            5'd25: io_q = dm_rdata[31:0];
+            5'd26: io_q = dm_rdata[63:32];
             default: io_q = 32'd0;
         endcase
 

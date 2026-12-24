@@ -1,0 +1,70 @@
+{
+  "schema": "pwnes-profile/1",
+  "title": "PWTEST-VSCROLL (synthetic test game, not a commercial title)",
+  "identity": {
+    "mapper": 0,
+    "submapper": 0,
+    "prg_bytes": 32768,
+    "chr_bytes": 8192,
+    "sha256": [
+      "17ae6e62c19425cc183af12adc9edec2b53b496229899f7b7247319cc8b6a867"
+    ]
+  },
+  "capabilities": {
+    "0": "synthetic",
+    "4": "simulation"
+  },
+  "package": {
+    "code": {
+      "load": "0x8000",
+      "entry": "0x8000",
+      "size": "0x4000",
+      "sources": [
+        "pkg_vscroll.c"
+      ]
+    },
+    "wide_view": {
+      "capture": {
+        "area": "0x40",
+        "cam_x_lo": "0x30",
+        "cam_x_hi": "0x31",
+        "cam_y_lo": "0x32",
+        "cam_y_hi": "0x33",
+        "player0": "0x50",
+        "player1": "0x51",
+        "player2": "0x52",
+        "player3": "0x53",
+        "scroll0": "0x34",
+        "scroll1": "0x35",
+        "scroll2": "0x36"
+      },
+      "camera": {
+        "x_shift": 0,
+        "y_shift": 0,
+        "y_rows_of_240": true
+      },
+      "chr": {
+        "base_bank": 0
+      },
+      "hud": [
+        0,
+        0
+      ],
+      "no_room_grid": true,
+      "dma": [
+        {
+          "src": "0x0",
+          "dst": "0x0",
+          "len": "0x8000",
+          "to": "prg"
+        },
+        {
+          "src": "0x200000",
+          "dst": "0x0",
+          "len": "0x2000",
+          "to": "chr"
+        }
+      ]
+    }
+  }
+}

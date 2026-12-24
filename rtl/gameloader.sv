@@ -104,7 +104,14 @@ module GameLoader (
   wire piano = is_nes20 && (ines[15][5:0] == 6'h19);
   wire has_saves = ines[6][1];
 
-  assign mapper_flags[63:36] = 'd0;
+  // Pocket 3.0.1: what the save-state layouts need to know about the header (nes.v ss_lite, ss_short3). Bits 38-52
+  // are the upstream VS System/protection fields (unused here, kept clear).
+  assign mapper_flags[63]    = 1'b0;
+  assign mapper_flags[62]    = is_nes20_chr || chrrom != 8'd0;              // the cart has CHR ROM
+  assign mapper_flags[61]    = !is_nes20 && !is_dirty && ines[8] > 8'd1;   // iNES 1.0 byte 8: more than 8 KB of PRG RAM
+  assign mapper_flags[60:57] = is_nes20 ? ines[11][7:4] : 4'h0;            // NES 2.0 CHR NVRAM shift (64 << size)
+  assign mapper_flags[56:53] = is_nes20 ? ines[11][3:0] : 4'h0;            // NES 2.0 CHR RAM shift (64 << size)
+  assign mapper_flags[52:36] = 'd0;
   assign mapper_flags[35]    = is_nes20;
   assign mapper_flags[34:31] = prg_nvram; //NES 2.0 Save RAM shift size (64 << size)
   assign mapper_flags[30]    = piano;
